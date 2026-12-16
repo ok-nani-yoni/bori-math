@@ -33,10 +33,22 @@ function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: f
 // ---------- 소리 ----------
 let actx = null;
 function audio() {
+  // 창을 내렸다 올리면 휴대폰이 소리를 멈추거나 끊어 버린다: 고장 난 소리는 버리고 새로 만든다
+  if (actx && (actx.state === 'closed' || actx.state === 'interrupted')) { try { actx.close(); } catch (e) {} actx = null; }
   actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state !== 'running') actx.resume();
+  if (actx.state !== 'running') actx.resume().catch(() => {});
   return actx;
 }
+function wakeAudio() {
+  if (document.visibilityState !== 'visible' || !actx) return;
+  if (actx.state !== 'running') {
+    const old = actx;
+    old.resume().then(() => { if (old.state !== 'running') throw 0; }).catch(() => { if (actx === old) { try { old.close(); } catch (e) {} actx = null; } });
+  }
+}
+document.addEventListener('visibilitychange', wakeAudio);
+addEventListener('pageshow', wakeAudio);
+addEventListener('focus', wakeAudio);
 // 휴대폰은 처음 손가락으로 누를 때 소리를 깨워야 한다 (아이폰 무음 스위치도 피함)
 function unlockAudio() {
   try {
