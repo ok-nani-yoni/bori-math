@@ -1,5 +1,5 @@
-/* 오프라인에서도 열리도록 앱 파일을 저장해 둔다. 파일을 고치면 VERSION 숫자를 올린다. */
-const VERSION = 'v3';
+/* 오프라인에서도 열리도록 앱 파일을 저장해 둔다. 파일을 고치면 VERSION 숫자와 index.html의 ?v= 숫자를 올린다. */
+const VERSION = 'v4';
 const FILES = ['./', 'index.html', 'engine.js', 'art.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))); self.clients.claim(); });
@@ -9,5 +9,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request).then(r => {
     if (r.ok && new URL(e.request.url).origin === location.origin) { const c = r.clone(); caches.open(VERSION).then(x => x.put(e.request, c)); }
     return r;
-  }).catch(() => caches.match(e.request).then(m => m || caches.match('index.html'))));
+  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(m => m || caches.match('index.html'))));
 });
