@@ -402,8 +402,22 @@ let cv = null, cx = null, drawing = false;
 function setupCanvas() {
   const work = document.getElementById('work'); if (!work) return;
   cv = work.querySelector('canvas'); cx = cv.getContext('2d');
-  const fit = () => { const r = work.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineWidth = 3.2; cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#e8483b'; };
+  // 칸 크기를 화면에 맞춰 키운다 (휴대폰에서 손가락으로 쓰기 쉽게)
+  const sizeCells = () => {
+    let cols = 0; work.querySelectorAll('.vrow').forEach(r => { cols = Math.max(cols, r.querySelectorAll('span').length); });
+    const dv = work.querySelector('.dv'); if (dv) cols += dv.textContent.length * 0.8 + 0.4;
+    work.style.setProperty('--cw', '44px');
+    const byW = (work.clientWidth - 28) / (cols + 0.5);
+    const units = (work.offsetHeight - 20) / 44;
+    const other = document.getElementById('app').scrollHeight - work.offsetHeight;
+    const byH = (innerHeight - other - 20) / units;
+    const cw = Math.floor(Math.max(44, Math.min(byW, Math.max(byH, 56), 84)));
+    work.style.setProperty('--cw', cw + 'px');
+    return cw;
+  };
+  const fit = () => { const cw = sizeCells(); const r = work.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineWidth = Math.max(3.2, cw / 13); cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#e8483b'; };
   fit();
+  onresize = () => { if (document.body.contains(work)) fit(); };
   const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   cv.onpointerdown = e => { drawing = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + .1, y + .1); cx.stroke(); };
   cv.onpointermove = e => { if (!drawing) return; const [x, y] = pt(e); cx.lineTo(x, y); cx.stroke(); };
