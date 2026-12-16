@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.16-10문제';
+const APP_VER = '12.16-10문제b';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -19,7 +19,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- 저장 ----------
 function fresh() {
-  return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, perDayV: 2, bananas: 0, streak: { count: 0, last: '' },
+  return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, bananas: 0, streak: { count: 0, last: '' },
     stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], equip: '' }, diagDone: false };
 }
 let mem = null;
@@ -29,7 +29,7 @@ function load() {
 }
 let S = load();
 // 12/16: 하루 문제 수 기본값을 10으로 바꿈 (이미 쓰던 기기도 한 번만 10으로)
-if (S.perDayV !== 2) { S.settings.perDay = 10; S.perDayV = 2; }
+if (!S.perDay10) { S.settings.perDay = 10; S.perDay10 = true; save(); }
 function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: false, via: '', at: '' }); }
 
