@@ -6,7 +6,7 @@ const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
-const DIAG_MS = 10 * 60 * 1000;
+const DIAG_MS = 6 * 60 * 1000;
 
 // ---------- 날짜 (기기 시간 기준) ----------
 const pad2 = n => String(n).padStart(2, '0');
@@ -32,10 +32,25 @@ function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: f
 
 // ---------- 소리 ----------
 let actx = null;
+function audio() {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state !== 'running') actx.resume();
+  return actx;
+}
+// 휴대폰은 처음 손가락으로 누를 때 소리를 깨워야 한다 (아이폰 무음 스위치도 피함)
+function unlockAudio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    const a = audio(), o = a.createOscillator(), g = a.createGain();
+    g.gain.value = 0.0001; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.02);
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', unlockAudio, { capture: true });
+document.addEventListener('touchend', unlockAudio, { capture: true });
 function tone(seq) {
   if (!S.settings.sound) return;
   try {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    audio();
     let t = actx.currentTime;
     for (const [f, d, type] of seq) {
       const o = actx.createOscillator(), g = actx.createGain();
@@ -46,6 +61,7 @@ function tone(seq) {
 }
 const sGood = () => tone([[660, .12], [880, .18]]);
 const sBad = () => tone([[300, .16, 'triangle'], [240, .22, 'triangle']]);
+const sTap = () => tone([[520, .05]]);
 const sYay = () => tone([[523, .12], [659, .12], [784, .12], [1046, .3]]);
 
 // ---------- 진도 ----------
@@ -113,7 +129,7 @@ function onboard(step) {
   }
   $app.innerHTML = '<div class="pad stack" style="padding-top:28px"><div class="center">' + A.axo({ cheer: true }) + '</div>' +
     '<h2>먼저 실력 확인을 해 볼게!</h2><p>쉬운 문제부터 조금씩 어려워져. 틀려도 괜찮아. ' + esc(S.name) + '한테 딱 맞는 곳에서 시작하려고 보는 거야.</p>' +
-    '<p class="muted">최대 10분. 모르는 문제는 아는 만큼만 쓰고 넘어가도 돼요.</p>' +
+    '<p class="muted">5분쯤 걸려요. 모르는 문제는 빈칸 그대로 확인을 눌러 넘어가도 돼요.</p>' +
     '<button class="main" id="go">실력 확인 시작</button></div>';
   document.getElementById('go').onclick = () => startDiag();
 }
@@ -150,13 +166,14 @@ function startDiag() {
 function diagNext(correct) {
   const s = session, sid = E.STAGES[s.si].id;
   s.asked++; if (correct) s.ok++;
-  const decided = (s.asked === 2 && s.ok === 2) || (s.asked === 2 && s.ok === 0) || s.asked === 3;
+  // 짧은 진단: 한 문제 맞히면 통과, 틀리면 한 번 더 기회
+  const decided = correct || s.asked === 2;
   if (decided) {
-    const pass = s.ok >= 2;
+    const pass = s.ok >= 1;
     s.byStage[sid] = pass;
     if (!pass) s.fails++;
     s.si++; s.asked = 0; s.ok = 0;
-    if (s.fails >= 3 || s.si >= E.STAGES.length || Date.now() - s.start > DIAG_MS) return finishDiag();
+    if (s.fails >= 2 || s.si >= E.STAGES.length || Date.now() - s.start > DIAG_MS) return finishDiag();
   }
   s.p = E.generate(E.STAGES[s.si].id);
   s.idx++;
@@ -286,6 +303,7 @@ document.addEventListener('keydown', e => {
 function key(k) {
   const F = fieldsState; if (!F || !session || document.querySelector('.fb')) return;
   const f = F.list[F.on];
+  if (k !== 'ok') sTap();
   if (k === 'del') f.v = f.v.slice(0, -1);
   else if (k === 'tab') F.on = (F.on + 1) % F.list.length;
   else if (k === 'ok') return submit();
@@ -309,7 +327,7 @@ function submit() {
   s.results.push({ ok, sec, tag, stage: p.stage });
   S.log.push({ d: today(), st: p.stage, ok, sec: Math.min(sec, 300), tag, src: s.type, q: E.questionText(p) });
   if (S.log.length > 4000) S.log = S.log.slice(-4000);
-  if (s.type === 'diag') { save(); return diagNext(ok); }
+  if (s.type === 'diag') { save(); if (ok) sGood(); else if (!empty()) sBad(); return diagNext(ok); }
   if (s.type === 'daily' || s.type === 'practice' || s.type === 'retry') {
     if (!p.review && s.type !== 'retry') { const x = st(p.stage); x.hist.push(ok ? 1 : 0); if (x.hist.length > 30) x.hist = x.hist.slice(-30); checkMastery(p.stage); }
     if (p.review) updateReview(p.review, ok);
