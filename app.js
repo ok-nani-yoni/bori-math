@@ -18,7 +18,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- 저장 ----------
 function fresh() {
-  return { v: 1, name: '', created: today(), settings: { perDay: 15, sound: true }, bananas: 0, streak: { count: 0, last: '' },
+  return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, perDayV: 2, bananas: 0, streak: { count: 0, last: '' },
     stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], equip: '' }, diagDone: false };
 }
 let mem = null;
@@ -27,6 +27,8 @@ function load() {
   return mem || fresh();
 }
 let S = load();
+// 12/16: 하루 문제 수 기본값을 10으로 바꿈 (이미 쓰던 기기도 한 번만 10으로)
+if (S.perDayV !== 2) { S.settings.perDay = 10; S.perDayV = 2; }
 function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: false, via: '', at: '' }); }
 
@@ -177,7 +179,7 @@ function home() {
   const f = E.STAGE[focusStage()], done = dailyDone(), wk = weeklyDue();
   const msg = done ? '오늘 몫 끝! 바나나 냠냠. 더 하고 싶으면 지도에서 골라 봐.' :
     wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
-    dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 15문제만 풀면 돼. 같이 가자!';
+    dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
   $app.innerHTML = '<div class="scene"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '</div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
     '<div class="chars"><span class="pop">' + A.capy({ hat: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div></div>' +
