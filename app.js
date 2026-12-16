@@ -409,8 +409,8 @@ function setupCanvas() {
     work.style.setProperty('--cw', '44px');
     const byW = (work.clientWidth - 28) / (cols + 0.5);
     const units = (work.offsetHeight - 20) / 44;
-    const other = document.getElementById('app').scrollHeight - work.offsetHeight;
-    const byH = (innerHeight - other - 20) / units;
+    let other = 40; ['.top', '.qhead', '.tools', '.keys', '#fl'].forEach(q => { const el = document.querySelector(q); if (el) other += el.offsetHeight; });
+    const byH = (innerHeight - other) / units;
     const cw = Math.floor(Math.max(44, Math.min(byW, Math.max(byH, 56), 84)));
     work.style.setProperty('--cw', cw + 'px');
     return cw;
