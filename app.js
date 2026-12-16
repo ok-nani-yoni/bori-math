@@ -4,6 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
+const APP_VER = '12.16-10문제';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -187,7 +188,7 @@ function home() {
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
     '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게</button></div>' +
-    '<button class="ghost" id="parent">어른용 화면</button></div>';
+    '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>';
   document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
   document.getElementById('map').onclick = () => go('map');
