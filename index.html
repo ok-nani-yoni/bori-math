@@ -138,13 +138,56 @@ td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertic
 .tag{display:inline-block;background:var(--water2);border-radius:8px;padding:1px 8px;font-size:13px}
 .center{text-align:center}
 .confetti{font-size:0}
+
+/* ---------- 움직임 (부드럽고 재미있게) ---------- */
+:root{--spring:cubic-bezier(.34,1.56,.64,1)}
+.enter>*{animation:enter .38s var(--spring) both}
+.enter>*:nth-child(2){animation-delay:.04s}.enter>*:nth-child(3){animation-delay:.08s}.enter>*:nth-child(4){animation-delay:.12s}
+@keyframes enter{from{opacity:0;transform:translateY(14px) scale(.98)}}
+button{transition:transform .18s var(--spring),box-shadow .18s,background-color .2s}
+button:active{transform:translateY(2px) scale(.95)}
+.keys button:active{transform:scale(.88)}
+.scene .chars .capy{animation:bob 2.8s ease-in-out infinite;transform-origin:50% 100%}
+.scene .chars .axo{animation:swim 3.4s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes bob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-5px) scaleY(1.02)}}
+@keyframes swim{0%,100%{transform:translate(0,0) rotate(-3deg)}50%{transform:translate(-6px,-8px) rotate(4deg)}}
+.scene .pool{animation:ripple 4s ease-in-out infinite}
+@keyframes ripple{50%{transform:scaleX(1.04) translateY(4px);opacity:.45}}
+.bub{position:absolute;bottom:10px;width:10px;height:10px;border-radius:50%;border:2px solid #fff9;background:#ffffff33;animation:rise 4.5s ease-in infinite;pointer-events:none}
+@keyframes rise{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(12px,-150px) scale(1.2);opacity:0}}
+.steam{position:absolute;top:30%;width:30px;height:40px;border-radius:50%;background:#fff8;filter:blur(6px);animation:steam 5s ease-out infinite;pointer-events:none}
+@keyframes steam{0%{transform:translateY(20px) scale(.6);opacity:0}30%{opacity:.8}100%{transform:translateY(-60px) scale(1.4);opacity:0}}
+.pop{animation:pop .6s var(--spring)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08) translateY(-10px)}100%{transform:none;opacity:1}}
+.fb{animation:up .42s var(--spring)}
+.fb.out{animation:down .25s ease-in forwards}
+@keyframes down{to{transform:translateY(110%)}}
+.fb.good .who svg{animation:jump .7s var(--spring) infinite alternate}
+@keyframes jump{from{transform:translateY(4px) rotate(-4deg)}to{transform:translateY(-10px) rotate(4deg)}}
+.fb .ans{animation:grow .45s var(--spring)}
+@keyframes grow{from{transform:scale(.4);opacity:0}}
+.shake{animation:shake .45s ease}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.glow{animation:glow .7s ease}
+@keyframes glow{40%{box-shadow:0 0 0 8px #2bb3a355;background-color:#e9fbf5}}
+.vrow.ans span:not(:empty){animation:digit .3s var(--spring)}
+@keyframes digit{from{transform:scale(.3) translateY(10px);opacity:0}}
+.fly{animation:fly .8s cubic-bezier(.5,-0.4,.7,1) forwards}
+@keyframes fly{0%{transform:scale(.4) rotate(0)}25%{transform:scale(1.3) rotate(-20deg)}100%{transform:translate(var(--dx),var(--dy)) scale(.45) rotate(200deg);opacity:.4}}
+.pill.bump{animation:bump .4s var(--spring)}
+@keyframes bump{40%{transform:scale(1.25)}}
+.conf{position:fixed;z-index:8;pointer-events:none;font-size:22px;left:50%;top:45%;animation:conf 1s cubic-bezier(.2,.8,.4,1) forwards}
+@keyframes conf{0%{transform:translate(-50%,-50%) scale(.3);opacity:1}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r)) scale(1);opacity:0}}
+.prog i{transition:width .5s var(--spring)}
+.stone{animation:enter .4s var(--spring) both}
+.kpis div{animation:pop .5s var(--spring) both}.kpis div:nth-child(2){animation-delay:.1s}.kpis div:nth-child(3){animation-delay:.2s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=4"></script>
-<script src="art.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="engine.js?v=5"></script>
+<script src="art.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

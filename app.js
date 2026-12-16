@@ -110,7 +110,31 @@ function go(view, arg) {
   if (view !== 'play') session = null;
   window.scrollTo(0, 0);
   ({ home, onboard, map, shop, parent, result, play })[view](arg);
+  animateIn();
 }
+// 화면이 바뀔 때 살짝 튀어 오르며 나타나기
+function animateIn() {
+  $app.classList.remove('enter'); void $app.offsetWidth; $app.classList.add('enter');
+  document.querySelectorAll('.scene').forEach(sc => {
+    if (sc.querySelector('.bub')) return;
+    let h = '';
+    for (let i = 0; i < 6; i++) h += '<i class="bub" style="left:' + (8 + i * 16 + Math.random() * 8) + '%;animation-delay:' + (i * .7).toFixed(1) + 's;width:' + (6 + i % 3 * 4) + 'px;height:' + (6 + i % 3 * 4) + 'px"></i>';
+    for (let i = 0; i < 3; i++) h += '<i class="steam" style="left:' + (15 + i * 30) + '%;animation-delay:' + (i * 1.6) + 's"></i>';
+    sc.insertAdjacentHTML('beforeend', h);
+  });
+}
+// 정답일 때 바나나·별이 톡톡 터지기
+function confetti(n) {
+  const icons = ['🍌', '⭐', '✨', '💛', '🫧'];
+  for (let i = 0; i < (n || 12); i++) {
+    const el = document.createElement('div'); el.className = 'conf'; el.textContent = icons[i % icons.length];
+    const ang = Math.random() * Math.PI * 2, d = 90 + Math.random() * 110;
+    el.style.setProperty('--x', Math.cos(ang) * d + 'px'); el.style.setProperty('--y', Math.sin(ang) * d - 40 + 'px');
+    el.style.setProperty('--r', (Math.random() * 360 - 180) + 'deg'); el.style.animationDelay = Math.random() * .08 + 's';
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1200);
+  }
+}
+function closeFb(fb, then) { fb.classList.add('out'); setTimeout(() => { fb.remove(); then(); }, 230); }
 function bananaPill() { return '<span class="pill" id="banCount">' + A.banana(22) + ' ' + S.bananas + '</span>'; }
 function streakPill() { return '<span class="pill" title="연속 학습일">🔥 ' + S.streak.count + '일</span>'; }
 
@@ -216,6 +240,7 @@ function play() {
     '<div class="qhead"><span>' + esc(label) + '</span><span>' + count + '</span></div>' +
     '<div class="qarea" id="qa">' + problemHTML(p) + '</div>' + keysHTML(p);
   bindPlay(p);
+  const qa = document.getElementById('qa'); if (qa) { qa.classList.remove('enter'); void qa.offsetWidth; qa.classList.add('enter'); }
   if (p.layout === 'v') setupCanvas();
   renderFields();
 }
@@ -327,7 +352,7 @@ function submit() {
   s.results.push({ ok, sec, tag, stage: p.stage });
   S.log.push({ d: today(), st: p.stage, ok, sec: Math.min(sec, 300), tag, src: s.type, q: E.questionText(p) });
   if (S.log.length > 4000) S.log = S.log.slice(-4000);
-  if (s.type === 'diag') { save(); if (ok) sGood(); else if (!empty()) sBad(); return diagNext(ok); }
+  if (s.type === 'diag') { save(); if (ok) { sGood(); confetti(6); } else if (!empty()) sBad(); return diagNext(ok); }
   if (s.type === 'daily' || s.type === 'practice' || s.type === 'retry') {
     if (!p.review && s.type !== 'retry') { const x = st(p.stage); x.hist.push(ok ? 1 : 0); if (x.hist.length > 30) x.hist = x.hist.slice(-30); checkMastery(p.stage); }
     if (p.review) updateReview(p.review, ok);
@@ -358,17 +383,19 @@ const CHEERS = ['좋아! 바나나 하나 더!', '정답! 보리가 신났어!',
 function showGood() {
   const fb = document.createElement('div'); fb.className = 'fb good';
   fb.innerHTML = '<div class="who">' + A.capy({ hat: S.items.equip, mood: 'happy' }) + '<div class="ans">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div>';
-  document.body.appendChild(fb);
-  setTimeout(() => { fb.remove(); next(); }, 900);
+  document.body.appendChild(fb); confetti(14);
+  const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('glow');
+  setTimeout(() => closeFb(fb, next), 1000);
 }
 function showBad(p, tag) {
   const T = E.TAGS[tag] || E.TAGS.slip;
+  const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('shake');
   const fb = document.createElement('div'); fb.className = 'fb';
   fb.innerHTML = '<div class="who">' + A.axo({ cheer: true }) + '<div><div class="muted">정답은</div><div class="ans">' + esc(E.questionText(p)) + ' = ' + esc(E.answerText(p)) + '</div></div></div>' +
     '<p><span class="tag">' + esc(T.label) + '</span> ' + esc(T.tip) + '</p><p class="muted">몽글이: 괜찮아! 이 문제는 이따가 한 번 더 나올 거야.</p>' +
     '<button class="main" id="fbNext" style="width:100%">알겠어!</button>';
   document.body.appendChild(fb);
-  document.getElementById('fbNext').onclick = () => { fb.remove(); next(); };
+  document.getElementById('fbNext').onclick = () => closeFb(fb, next);
 }
 function flyBanana() {
   const tgt = document.getElementById('banCount'); if (!tgt) return;
@@ -378,7 +405,7 @@ function flyBanana() {
   el.style.left = x + 'px'; el.style.top = y + 'px';
   el.style.setProperty('--dx', (r.left - x) + 'px'); el.style.setProperty('--dy', (r.top - y) + 'px');
   document.body.appendChild(el); setTimeout(() => el.remove(), 850);
-  tgt.innerHTML = A.banana(22) + ' ' + S.bananas;
+  setTimeout(() => { tgt.innerHTML = A.banana(22) + ' ' + S.bananas; tgt.classList.remove('bump'); void tgt.offsetWidth; tgt.classList.add('bump'); }, 700);
 }
 function next() {
   const s = session;
@@ -465,7 +492,7 @@ function result(o) {
     (o.kind !== 'weekly' ? '<div class="card"><div class="muted">' + esc(f.name) + ' 익히기</div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="margin-top:4px">최근 10문제 중 9문제를 맞히면 다음 단계가 열려요.</div></div>' : '') +
     '<p class="center">' + (pct >= 90 ? '완벽에 가까워! 보리가 바나나 파티를 열었어.' : pct >= 70 ? '잘했어! 헷갈린 건 몽글이가 내일 다시 가져올게.' : '오늘도 끝까지 했다는 게 제일 멋져. 내일 또 하자!') + '</p>' +
     '<button class="main" id="h">홈으로</button></div>';
-  if (un.length || pct >= 90) sYay();
+  if (un.length || pct >= 90) { sYay(); setTimeout(() => confetti(24), 300); }
   document.getElementById('h').onclick = () => go('home');
 }
 
