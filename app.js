@@ -623,7 +623,16 @@ function pinGate() {
 
 // ---------- 시작 ----------
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // 새 버전이 설치되면 문제 푸는 중이 아닐 때 저절로 새로고침
+  let reloaded = false;
+  const hadCtl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtl || reloaded) return;
+    const doReload = () => { if (reloaded) return; reloaded = true; location.reload(); };
+    if (!session) doReload(); else { const t = setInterval(() => { if (!session) { clearInterval(t); doReload(); } }, 1000); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });
 }
 window.__app = { get S() { return S; }, get session() { return session; }, go, E };
 go('home');
