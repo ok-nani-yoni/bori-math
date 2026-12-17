@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
-const APP_VER = '12.17-소리';
+const APP_VER = '12.17-백업파일';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -715,7 +715,10 @@ function parent() {
       '<label class="row"><input type="checkbox" id="sSnd" style="width:auto"' + (S.settings.sound ? ' checked' : '') + '> 효과음</label>' +
       '<button id="sSave">설정 저장</button>' +
       '<button id="reDiag">진단 다시 하기 (익힌 단계 기록 초기화)</button>' +
-      '<details><summary>기록 백업·옮기기</summary><p class="muted">기록은 이 기기 브라우저에만 저장돼요. 아래 글을 복사해 두면 다른 기기에서 붙여 넣어 이어 할 수 있어요.</p><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button id="cp">복사</button><button id="imp">붙여 넣은 기록 불러오기</button></div><p class="muted" id="bkMsg"></p></details>' +
+      '<h3 style="margin:8px 0 0">기록 백업·옮기기</h3><p class="muted" style="margin:0">기록은 이 기기에만 저장돼요. 백업 파일을 저장해 두면 다른 기기에서 불러와 이어 할 수 있어요.</p>' +
+      '<button id="bkSave">💾 백업 파일 저장</button><button id="bkLoad">📂 백업 파일 불러오기</button>' +
+      '<input type="file" id="bkFile" accept=".json,application/json" hidden><p class="muted" id="bkMsg" style="margin:0" aria-live="polite"></p>' +
+      '<details><summary>글로 복사·붙여 넣기 (보조)</summary><p class="muted">파일을 쓸 수 없을 때만 써요. 아래 글을 복사해 다른 기기에 붙여 넣어도 돼요.</p><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button id="cp">복사</button><button id="imp">붙여 넣은 기록 불러오기</button></div></details>' +
       '<details><summary>모든 기록 지우기</summary><p class="muted">되돌릴 수 없어요.</p><button id="wipe" style="background:var(--red);color:#fff">정말 모두 지우기</button></details>' +
     '</div><button class="ghost" id="lock">어른용 화면 닫기</button></div>';
   document.getElementById('back').onclick = () => go('home');
@@ -724,7 +727,34 @@ function parent() {
   document.getElementById('reDiag').onclick = () => { for (const k in S.stages) { S.stages[k].mastered = false; S.stages[k].hist = []; } S.diagDone = false; save(); parentOpen = false; startDiag(); };
   const bk = document.getElementById('bk'); bk.value = JSON.stringify(S);
   document.getElementById('cp').onclick = async () => { try { await navigator.clipboard.writeText(bk.value); document.getElementById('bkMsg').textContent = '복사했어요.'; } catch (e) { bk.select(); document.getElementById('bkMsg').textContent = '글이 선택됐어요. 길게 눌러 복사해 주세요.'; } };
-  document.getElementById('imp').onclick = () => { try { const o = JSON.parse(bk.value); if (o.v !== 1) throw 0; S = Object.assign(fresh(), o); save(); document.getElementById('bkMsg').textContent = '불러왔어요.'; setTimeout(parent, 600); } catch (e) { document.getElementById('bkMsg').textContent = '기록 형식이 아니에요.'; } };
+  const bkMsg = t => { document.getElementById('bkMsg').textContent = t; };
+  // 기록 글을 검사해서 복원한다. 맞으면 true
+  const restore = txt => { let o; try { o = JSON.parse(txt); } catch (e) { return false; } if (!o || typeof o !== 'object' || o.v !== 1 || (o.app && o.app !== 'carrot')) return false; delete o.app; S = Object.assign(fresh(), o); save(); return true; };
+  document.getElementById('imp').onclick = () => { if (restore(bk.value)) { bkMsg('불러왔어요.'); setTimeout(parent, 600); } else bkMsg('기록 형식이 아니에요.'); };
+  document.getElementById('bkSave').onclick = async () => {
+    const name = 'carrot-backup-' + today() + '.json';
+    const blob = new Blob([JSON.stringify(Object.assign({ app: 'carrot' }, S))], { type: 'application/json' });
+    // 아이폰·아이패드: 공유 시트의 '파일에 저장'으로 파일 앱에 저장
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && navigator.canShare) {
+      try { const file = new File([blob], name, { type: 'application/json' }); if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); bkMsg('저장했어요: ' + name); return; } }
+      catch (e) { if (e && e.name === 'AbortError') { bkMsg('저장을 취소했어요.'); return; } }
+    }
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    bkMsg('파일을 저장했어요: ' + name + (ios ? ' (파일 앱 > 다운로드)' : ''));
+  };
+  const bkFile = document.getElementById('bkFile');
+  document.getElementById('bkLoad').onclick = () => { bkFile.value = ''; bkFile.click(); };
+  bkFile.onchange = async () => {
+    const f = bkFile.files && bkFile.files[0]; if (!f) return;
+    let txt = ''; try { txt = await f.text(); } catch (e) { return bkMsg('파일을 읽지 못했어요.'); }
+    if (!restore(txt)) return bkMsg('백업 파일이 아니거나 형식이 달라요. 기록은 그대로예요.');
+    bkMsg('기록을 복원했어요! 잠시 뒤 화면을 새로 열어요.');
+    alert('기록을 복원했어요! 화면을 새로 열게요.');
+    location.reload();
+  };
   document.getElementById('wipe').onclick = () => { S = fresh(); save(); parentOpen = false; go('home'); };
 }
 function gradeCard() {
