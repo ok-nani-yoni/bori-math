@@ -56,6 +56,18 @@
   };
   const BACK_BEHIND = { cape: 1, wings: 1, angel: 1, rainbowCape: 1, balloon: 0 };
 
+  // ---------- 몽글이(우파루파) 꾸미기 ----------
+  const AXO_W = {
+    starPin: star(79, 26, 8, '#ffd23f') + star(89, 34, 4.5, '#ff8fb1') + '<circle cx="70" cy="22" r="1.8" fill="#fff"/>',
+    shellPin: '<g transform="translate(31 7) rotate(-12 12 14)"><path d="M0 20 Q-1 5 5 3 Q8 -2 12 5 Q16 -2 19 3 Q25 5 24 20 Q12 25 0 20 Z" fill="#ffe0ec" stroke="#e8609a" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 21 V8 M6 20 Q7 13 9.5 9 M18 20 Q17 13 14.5 9" stroke="#f08fb4" stroke-width="1.3" fill="none" stroke-linecap="round"/><circle cx="12" cy="21" r="2.6" fill="#fff" stroke="#e8609a" stroke-width="1.1"/></g>',
+    axoGlasses: '<circle cx="50" cy="46" r="9" fill="#ffffff55" stroke="#2f4a7a" stroke-width="2.6"/><circle cx="74" cy="46" r="9" fill="#ffffff55" stroke="#2f4a7a" stroke-width="2.6"/><path d="M59 45 Q62 41 65 45" stroke="#2f4a7a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M83 44 L92 40" stroke="#2f4a7a" stroke-width="2.4" stroke-linecap="round"/><path d="M45 43 q2 -4 6 -4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".9"/><path d="M69 43 q2 -4 6 -4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".9"/>',
+    coralRibbon: '<path d="M48 24 L33 13 L33 35 Z" fill="#ff7f6e" stroke="#e35b4d" stroke-width="1.6" stroke-linejoin="round"/><path d="M48 24 L63 13 L63 35 Z" fill="#ff7f6e" stroke="#e35b4d" stroke-width="1.6" stroke-linejoin="round"/><path d="M44 27 L37 41 L44 39 Z" fill="#e35b4d"/><path d="M52 27 L59 41 L52 39 Z" fill="#e35b4d"/><circle cx="48" cy="24" r="5" fill="#e35b4d" stroke="#c94a3c" stroke-width="1.4"/>',
+    tube: '<ellipse cx="72" cy="88" rx="29" ry="10" fill="none" stroke="#ff8a5c" stroke-width="9"/><ellipse cx="72" cy="88" rx="29" ry="10" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="7 12" stroke-dashoffset="4"/><path d="M49 83 Q51 79 56 77" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".85"/>',
+    dewCrown: '<path d="M44 30 L47 15 L56 24 L62 10 L68 24 L77 15 L80 30 Q62 35 44 30 Z" fill="#bfe9ff" stroke="#4aa8d8" stroke-width="1.8" stroke-linejoin="round"/><path d="M62 3 Q68 11 62 15 Q56 11 62 3 Z" fill="#4aa8d8"/><circle cx="47" cy="13.5" r="2.4" fill="#4aa8d8"/><circle cx="77" cy="13.5" r="2.4" fill="#4aa8d8"/><circle cx="52" cy="30" r="2.1" fill="#ff8fb1"/><circle cx="62" cy="31.5" r="2.5" fill="#ffd23f"/><circle cx="72" cy="30" r="2.1" fill="#ff8fb1"/>',
+    pearlScarf: '<path d="M40 68 Q60 84 86 66 L88 74 Q60 94 38 76 Z" fill="#c9b6ff"/><path d="M82 70 L95 82 L88 92 Z" fill="#b6a0ff"/>' + (() => { let s = ''; for (let i = 0; i <= 8; i++) { const t = i / 8, x = 43 + t * 44, y = 71 + Math.sin(t * Math.PI) * 13; s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="#fffaf0" stroke="#d8c8b8" stroke-width="1.1"/>'; } return s; })(),
+    rainbowFin: '<defs><linearGradient id="axoRbFin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".28" stop-color="#ffcf5c"/><stop offset=".52" stop-color="#8fe08a"/><stop offset=".76" stop-color="#7cc8ff"/><stop offset="1" stop-color="#c49bff"/></linearGradient></defs><path d="M84 70 C96 54 115 48 125 55 C128 63 124 73 117 79 C114 73 109 70 103 72 C96 73 90 76 84 78 Z" fill="url(#axoRbFin)" opacity=".95"/><path d="M88 67 C99 54 115 50 123 55" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5" stroke-linecap="round"/>' + star(112, 46, 4.2, '#fff6b0') + star(123, 48, 2.8, '#fff') + star(93, 56, 2.4, '#fff')
+  };
+
   // ---------- 온천 꾸미기 (홈 화면 배경 소품) ----------
   const P = {
     duck: { pos: 'left:4%;bottom:6px;width:16%', vb: '0 0 60 50', svg: '<ellipse cx="30" cy="36" rx="24" ry="12" fill="#ffd23f"/><circle cx="40" cy="20" r="11" fill="#ffd23f"/><path d="M50 20 l9 2 l-9 4z" fill="#ff8a3d"/><circle cx="43" cy="17" r="2" fill="#222"/><path d="M14 32 q10 -8 20 0" stroke="#e6b800" stroke-width="2" fill="none"/>' },
@@ -102,9 +114,14 @@
   }
   function axo(opts) {
     opts = opts || {};
+    let wear = opts.wear || {};
+    if (typeof wear === 'string') wear = wear ? { axo: wear } : {};
     const g = (x, y, r) => '<path d="M' + x + ' ' + y + ' l' + (r * 14) + ' -10" stroke="#e8609a" stroke-width="7" stroke-linecap="round"/>';
+    const wearSvg = wear.axo && AXO_W[wear.axo] ? '<g class="w-axo">' + AXO_W[wear.axo] + '</g>' : '';
     return '<svg viewBox="0 0 130 110" role="img" aria-label="우파루파 몽글이" class="axo">' +
-      '<path d="M86 70 q34 4 40 -14 q-6 26 -40 26z" fill="#f7a8c4"/>' +
+      // 꼬리: 몸 뒤에서 오른쪽으로 둥글게 말려 올라가고, 위쪽에 연한 지느러미가 붙는다
+      '<path d="M84 70 C96 54 115 48 125 55 C128 63 124 73 117 79 C114 73 109 70 103 72 C96 73 90 76 84 78 Z" fill="#ffcfe0"/>' +
+      '<path d="M90 74 C104 71 115 66 120 61 C124 57 127 63 124 70 C121 78 114 87 101 89 C96 90 92 88 89 86 Z" fill="#f7a8c4"/>' +
       '<ellipse cx="72" cy="78" rx="30" ry="18" fill="#f7a8c4"/>' +
       g(30, 30, -1) + g(28, 44, -1.2) + g(32, 58, -1) + g(94, 30, 1) + g(96, 44, 1.2) + g(92, 58, 1) +
       '<ellipse cx="62" cy="48" rx="34" ry="28" fill="#fbbfd4"/>' +
@@ -112,8 +129,9 @@
       '<circle cx="51.4" cy="44.6" r="1.5" fill="#fff"/><circle cx="75.4" cy="44.6" r="1.5" fill="#fff"/>' +
       '<path d="M54 58 q8 7 16 0" stroke="#3b2232" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
       '<ellipse cx="42" cy="56" rx="5" ry="3" fill="#ff7aa8" opacity=".6"/><ellipse cx="82" cy="56" rx="5" ry="3" fill="#ff7aa8" opacity=".6"/>' +
-      (opts.cheer ? '<path d="M100 84 l14 -18" stroke="#f7a8c4" stroke-width="7" stroke-linecap="round"/><circle cx="116" cy="63" r="6" fill="#ffd23f"/>' : '<ellipse cx="96" cy="88" rx="8" ry="5" fill="#f7a8c4"/>') +
-      '<ellipse cx="48" cy="92" rx="8" ry="5" fill="#f7a8c4"/></svg>';
+      '<ellipse cx="96" cy="88" rx="8" ry="5" fill="#f7a8c4"/>' +
+      (opts.cheer ? '<path d="M44 84 L30 68" stroke="#f7a8c4" stroke-width="7" stroke-linecap="round"/><circle cx="28" cy="64" r="6" fill="#ffd23f"/>' : '') +
+      '<ellipse cx="48" cy="92" rx="8" ry="5" fill="#f7a8c4"/>' + wearSvg + '</svg>';
   }
   function banana(size) {
     size = size || 22;
@@ -123,44 +141,52 @@
   }
   // 가격: 하루 약 15바나나. 싼 것은 바로, 비싼 것은 몇 주 모아야 살 수 있게.
   // need: 바나나 말고 조건으로 여는 특별 아이템 (streak=가장 긴 연속 학습일, mastered=익힌 단계 수)
-  const SLOTS = [['head', '머리'], ['face', '얼굴'], ['neck', '목'], ['back', '등'], ['hand', '손'], ['bg', '온천']];
+  const SLOTS = [['head', '머리'], ['face', '얼굴'], ['neck', '목'], ['back', '등'], ['hand', '손'], ['bg', '온천'], ['axo', '몽글이']];
   const SHOP = [
     { id: 'leaf', slot: 'head', name: '새싹 머리핀', price: 10 },
     { id: 'starCheek', slot: 'face', name: '반짝 별 스티커', price: 12 },
     { id: 'ribbon', slot: 'head', name: '분홍 리본', price: 15 },
+    { id: 'starPin', slot: 'axo', name: '별 머리핀', price: 15 },
     { id: 'pencil', slot: 'hand', name: '연필', price: 18 },
     { id: 'duck', slot: 'bg', name: '고무 오리', price: 20 },
     { id: 'bowtie', slot: 'neck', name: '나비넥타이', price: 20 },
+    { id: 'shellPin', slot: 'axo', name: '조개 핀', price: 20 },
     { id: 'yuzu', slot: 'head', name: '유자 한 알', price: 25 },
     { id: 'glasses', slot: 'face', name: '동그란 안경', price: 25 },
     { id: 'flower', slot: 'head', name: '꽃 화관', price: 30 },
     { id: 'bell', slot: 'neck', name: '방울 목걸이', price: 30 },
+    { id: 'axoGlasses', slot: 'axo', name: '몽글이 동그란 안경', price: 30 },
     { id: 'towel', slot: 'head', name: '온천 수건', price: 35 },
     { id: 'yuzuBath', slot: 'bg', name: '유자 동동', price: 35 },
     { id: 'balloon', slot: 'hand', name: '분홍 풍선', price: 35 },
     { id: 'mustache', slot: 'face', name: '멋쟁이 콧수염', price: 40 },
     { id: 'party', slot: 'head', name: '고깔모자', price: 40 },
     { id: 'scarf', slot: 'neck', name: '빨간 목도리', price: 45 },
+    { id: 'coralRibbon', slot: 'axo', name: '산호 리본', price: 45 },
     { id: 'iceCream', slot: 'hand', name: '아이스크림', price: 45 },
     { id: 'sunglasses', slot: 'face', name: '선글라스', price: 50 },
     { id: 'bunny', slot: 'head', name: '토끼 귀 머리띠', price: 50 },
     { id: 'backpack', slot: 'back', name: '책가방', price: 55 },
     { id: 'flowerPot', slot: 'bg', name: '꽃 화분', price: 55 },
     { id: 'straw', slot: 'head', name: '밀짚모자', price: 60 },
+    { id: 'tube', slot: 'axo', name: '물놀이 튜브', price: 60 },
     { id: 'necklace', slot: 'neck', name: '진주 목걸이', price: 65 },
     { id: 'lantern', slot: 'bg', name: '빨간 등불', price: 70 },
     { id: 'heartglasses', slot: 'face', name: '하트 안경', price: 75 },
     { id: 'bananaHat', slot: 'head', name: '바나나 모자', price: 80 },
     { id: 'chef', slot: 'head', name: '요리사 모자', price: 85 },
+    { id: 'dewCrown', slot: 'axo', name: '물방울 왕관', price: 85 },
     { id: 'snowman', slot: 'bg', name: '눈사람', price: 90 },
     { id: 'frog', slot: 'head', name: '개구리 모자', price: 95 },
     { id: 'cape', slot: 'back', name: '빨간 망토', price: 100 },
     { id: 'mask', slot: 'face', name: '히어로 가면', price: 110 },
+    { id: 'pearlScarf', slot: 'axo', name: '진주 스카프', price: 110 },
     { id: 'moon', slot: 'bg', name: '초승달과 별', price: 120 },
     { id: 'wand', slot: 'hand', name: '요술봉', price: 130 },
     { id: 'halo', slot: 'head', name: '천사 링', price: 140 },
     { id: 'wings', slot: 'back', name: '나비 날개', price: 150 },
     { id: 'wizard', slot: 'head', name: '마법사 모자', price: 170 },
+    { id: 'rainbowFin', slot: 'axo', name: '무지개 지느러미', price: 170 },
     { id: 'rainbow', slot: 'bg', name: '무지개', price: 200 },
     { id: 'axoHat', slot: 'head', name: '몽글이 모자', price: 220 },
     { id: 'angel', slot: 'back', name: '천사 날개', price: 250 },

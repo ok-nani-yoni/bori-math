@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-한획지우기';
+const APP_VER = '12.17-몽글이꾸미기';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -171,7 +171,7 @@ function streakPill() { return '<span class="pill" title="연속 학습일">🔥
 function onboard(step) {
   step = step || 1;
   if (step === 1) {
-    $app.innerHTML = '<div class="scene"><div class="chars">' + A.capy() + A.axo({ cheer: true }) + '</div><div class="pool"></div></div>' +
+    $app.innerHTML = '<div class="scene"><div class="chars">' + A.capy() + A.axo({ cheer: true, wear: S.items.equip }) + '</div><div class="pool"></div></div>' +
       '<div class="pad stack"><h1>안녕! 나는 카피바라 보리야</h1><p>옆에 있는 친구는 우파루파 몽글이. 우리랑 같이 하루 10분씩 연산 온천에서 놀자! 문제를 맞힐 때마다 바나나를 모을 수 있어.</p>' +
       '<label class="muted" for="nm">뭐라고 불러 줄까? (이 기기에만 저장돼요)</label><input id="nm" maxlength="10" autocomplete="off" placeholder="이름이나 별명">' +
       '<button class="main" id="next">시작하기</button></div>';
@@ -180,7 +180,7 @@ function onboard(step) {
     document.getElementById('next').onclick = () => { S.name = nm.value.trim().slice(0, 10) || '친구'; save(); onboard(2); };
     return;
   }
-  $app.innerHTML = '<div class="pad stack" style="padding-top:28px"><div class="center">' + A.axo({ cheer: true }) + '</div>' +
+  $app.innerHTML = '<div class="pad stack" style="padding-top:28px"><div class="center">' + A.axo({ cheer: true, wear: S.items.equip }) + '</div>' +
     '<h2>먼저 실력 확인을 해 볼게!</h2><p>쉬운 문제부터 조금씩 어려워져. 틀려도 괜찮아. ' + esc(S.name) + '한테 딱 맞는 곳에서 시작하려고 보는 거야.</p>' +
     '<p class="muted">5분쯤 걸려요. 모르는 문제는 빈칸 그대로 확인을 눌러 넘어가도 돼요.</p>' +
     '<button class="main" id="go">실력 확인 시작</button></div>';
@@ -199,7 +199,7 @@ function home() {
     dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
   $app.innerHTML = '<div class="scene"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '</div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
-    A.props(S.items.equip) + '<div class="chars"><span class="pop">' + A.capy({ wear: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div></div>' +
+    A.props(S.items.equip) + '<div class="chars"><span class="pop">' + A.capy({ wear: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done, wear: S.items.equip }) + '</div><div class="pool"></div></div>' +
     '<div class="menu">' +
     (S.gradeUp ? '<button class="goal" id="gup" style="background:light-dark(#e9fbf5,#1f5c57)">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 바나나 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
@@ -440,7 +440,7 @@ function showBad(p, tag) {
   const T = E.TAGS[tag] || E.TAGS.slip;
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('shake');
   const fb = document.createElement('div'); fb.className = 'fb';
-  fb.innerHTML = '<div class="who">' + A.axo({ cheer: true }) + '<div><div class="muted">정답은</div><div class="ans">' + esc(E.questionText(p)) + ' = ' + esc(E.answerText(p)) + '</div></div></div>' +
+  fb.innerHTML = '<div class="who">' + A.axo({ cheer: true, wear: S.items.equip }) + '<div><div class="muted">정답은</div><div class="ans">' + esc(E.questionText(p)) + ' = ' + esc(E.answerText(p)) + '</div></div></div>' +
     '<p><span class="tag">' + esc(T.label) + '</span> ' + esc(T.tip) + '</p><p class="muted">몽글이: 괜찮아! 이 문제는 이따가 한 번 더 나올 거야.</p>' +
     '<button class="main" id="fbNext" style="width:100%">알겠어!</button>';
   document.body.appendChild(fb);
@@ -485,7 +485,7 @@ function finishSession() {
 function quitAsk() {
   if (document.querySelector('.fb')) return;
   const fb = document.createElement('div'); fb.className = 'fb';
-  fb.innerHTML = '<div class="who">' + A.axo() + '<div class="ans" style="font-size:22px">여기서 그만할까? 푼 문제는 기록돼.</div></div><div class="row" style="margin-top:12px"><button class="grow" id="no">계속하기</button><button class="grow main" id="yes">그만하기</button></div>';
+  fb.innerHTML = '<div class="who">' + A.axo({ wear: S.items.equip }) + '<div class="ans" style="font-size:22px">여기서 그만할까? 푼 문제는 기록돼.</div></div><div class="row" style="margin-top:12px"><button class="grow" id="no">계속하기</button><button class="grow main" id="yes">그만하기</button></div>';
   document.body.appendChild(fb);
   document.getElementById('no').onclick = () => fb.remove();
   document.getElementById('yes').onclick = () => { fb.remove(); if (session && session.type === 'diag') { finishDiag(); } else { save(); go('home'); } };
@@ -615,7 +615,7 @@ function shop() {
           '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
   }
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
-    '<div class="scene mini">' + A.props(wear) + '<div class="chars"><span class="pop" id="dress">' + A.capy({ wear, mood: 'happy' }) + '</span></div><div class="pool"></div></div>' +
+    '<div class="scene mini">' + A.props(wear) + '<div class="chars"><span class="pop" id="dress">' + A.capy({ wear, mood: 'happy' }) + '</span><span class="pop" id="dressAxo">' + A.axo({ wear, cheer: true }) + '</span></div><div class="pool"></div></div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
     '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
@@ -623,7 +623,7 @@ function shop() {
     '<div class="tabs">' + [['all', '전체']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
     '<div class="shop">' + list.map(it => {
       const mine = own.includes(it.id), on = eq[it.slot] === it.id, [rc, rn] = A.rarity(it), lock = it.need && !mine;
-      const pic = it.slot === 'bg' ? '<div class="propbox">' + A.prop(it.id, true) + '</div>' : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy', view: A.VIEW[it.slot] });
+      const pic = it.slot === 'bg' ? '<div class="propbox">' + A.prop(it.id, true) + '</div>' : it.slot === 'axo' ? A.axo({ wear: { axo: it.id }, cheer: true }) : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy', view: A.VIEW[it.slot] });
       return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' +
         '<span class="rar ' + rc + '">' + rn + '</span>' + pic + '<b class="jua">' + esc(it.name) + '</b>' +
         '<span class="price">' + (on ? '입는 중 ✓' : mine ? '가지고 있어요' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
@@ -657,7 +657,7 @@ function openBox() {
 function celebrate(it, title) {
   sYay(); confetti(22);
   const fb = document.createElement('div'); fb.className = 'fb good';
-  const pic = it.slot === 'bg' ? '<div class="propbox" style="width:110px">' + A.prop(it.id, true) + '</div>' : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy' });
+  const pic = it.slot === 'bg' ? '<div class="propbox" style="width:110px">' + A.prop(it.id, true) + '</div>' : it.slot === 'axo' ? A.axo({ wear: { axo: it.id }, cheer: true }) : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy' });
   const [rc, rn] = A.rarity(it);
   fb.innerHTML = '<div class="who">' + pic + '<div><div class="muted">' + esc(title) + '</div><div class="ans">' + esc(it.name) + '</div><span class="rar ' + rc + '">' + rn + '</span></div></div>' +
     '<button class="main" id="fbNext" style="width:100%;margin-top:12px">' + (S.items.equip[it.slot] === it.id ? '좋아!' : '바로 입어 볼래!') + '</button>';
