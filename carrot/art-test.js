@@ -161,6 +161,6 @@
     { id: 'rainbowCape', slot: 'back', name: '무지개 망토', price: 0, need: { streak: 14 }, hint: '14일 연속 공부하면 받아요' }
   ];
   function rarity(it) { return it.need ? ['special', '특별'] : it.price >= 140 ? ['legend', '전설'] : it.price >= 50 ? ['rare', '희귀'] : ['common', '보통']; }
-  const VIEW = { head: '34 -20 140 138', face: '58 34 104 84', neck: '58 74 96 84' };
+  const VIEW = { head: '34 -22 140 140', face: '58 34 104 84', neck: '62 70 84 64' };
   root.Art = { VIEW, capy, axo, banana, prop, props, SHOP, SLOTS, rarity };
 })(this);
