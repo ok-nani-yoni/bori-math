@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-학년';
+const APP_VER = '12.17-빈칸확인';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -128,7 +128,7 @@ function buildWeekly() {
   const recent = mastered.slice(-4), older = mastered.slice(0, -4);
   const qs = [];
   for (let i = 0; i < 4; i++) qs.push(E.generate(f));
-  for (let i = 0; i < 6; i++) if (recent.length) qs.push(E.generate(recent[i % recent.length]));
+  for (let i = 0; i < 6; i++) qs.push(E.generate(recent.length ? recent[i % recent.length] : f));
   for (let i = 0; i < 2; i++) qs.push(E.generate((older.length ? older : recent.length ? recent : [f])[Math.floor(Math.random() * Math.max(1, (older.length ? older : recent).length))] || f));
   return shuffle(qs);
 }
@@ -386,6 +386,13 @@ function empty() { return fieldsState.list.every(f => f.v === ''); }
 function submit() {
   const s = session, p = s.p;
   if (empty() && s.type !== 'diag') return; // 빈칸으로 제출 방지 (진단에서는 '모르겠어요'로 넘어갈 수 있음)
+  if (s.type !== 'diag') { // 몫·나머지, 분수의 빈 칸이 있으면 그 칸으로 옮기고 채점하지 않음
+    const F = fieldsState.list;
+    let miss = -1;
+    if (p.kind === 'qr') miss = F[0].v === '' ? 0 : F[1].v === '' ? 1 : -1;
+    if (p.kind === 'frac' && (F[1].v === '') !== (F[2].v === '')) miss = F[1].v === '' ? 1 : 2;
+    if (miss >= 0) { fieldsState.on = miss; renderFields(); return; }
+  }
   const r = response(), ok = E.isCorrect(p, r), tag = ok ? null : (empty() ? 'skip' : E.classify(p, r));
   const sec = Math.round((Date.now() - t0) / 100) / 10;
   s.results.push({ ok, sec, tag, stage: p.stage });
