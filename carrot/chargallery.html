@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>캐릭터 미리보기(임시)</title>
 <style>
+:root{--bg:#fff4f0}
 body{margin:0;background:#f2f2f2;font:12px/1.35 -apple-system,system-ui,sans-serif;color:#333}
 #gal{display:flex;flex-wrap:wrap;gap:5px;padding:6px}
-figure{margin:0;text-align:center;width:168px}
-figure .bx{width:168px;height:168px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #ddd;overflow:hidden}
-figure svg{width:160px;height:auto;max-height:160px}
+figure{margin:0;text-align:center}
+figure .bx{display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #ddd;overflow:hidden}
 figcaption{font-size:11px;color:#333}
 figcaption span{color:#999}
-.scene{display:flex;align-items:flex-end;justify-content:center;gap:4px;background:linear-gradient(#fff4f0 0 46%,#d8f2c6 46%);height:250px;border:1px solid #ddd}
+.scene{display:flex;align-items:flex-end;justify-content:center;gap:4px;background:linear-gradient(#fff4f0 0 46%,#d8f2c6 46%);height:250px;border:1px solid #ddd;margin:6px}
 .scene .capy{width:270px}
 .scene .axo{width:120px}
 #err{color:#b00;padding:8px;white-space:pre-wrap}
@@ -25,25 +25,36 @@ figcaption span{color:#999}
 <script src="art-test.js"></script>
 <script>
 (function () {
+  var q = new URLSearchParams(location.search);
+  var size = +(q.get('size') || 168);
+  var only = q.get('only') || '';
+  var showScene = q.get('scene') !== '0';
   try {
     var A = window.Art;
     function cell(label, svg, note) {
-      return '<figure><div class="bx">' + svg + '</div><figcaption>' + label + (note ? ' <span>' + note + '</span>' : '') + '</figcaption></figure>';
+      return '<figure style="width:' + size + 'px"><div class="bx" style="width:' + size + 'px;height:' + size + 'px">' + svg + '</div><figcaption>' + label + (note ? ' <span>' + note + '</span>' : '') + '</figcaption></figure>';
     }
     var out = [];
-    out.push(cell('idle 기본', A.capy(), 'idle'));
-    out.push(cell('happy', A.capy({ mood: 'happy' }), 'happy'));
-    out.push(cell('전체착용1', A.capy({ wear: { head: 'crown', face: 'sunglasses', neck: 'scarf', back: 'cape', hand: 'balloon' }, mood: 'happy' }), 'full'));
-    out.push(cell('전체착용2', A.capy({ wear: { head: 'straw', face: 'glasses', neck: 'bowtie', back: 'wings', hand: 'pencil' }, mood: 'happy' }), 'full'));
-    out.push(cell('전체착용3', A.capy({ wear: { head: 'wizard', face: 'heartglasses', neck: 'medal', back: 'angel', hand: 'wand' }, mood: 'happy' }), 'full'));
-    out.push(cell('깡총이 cheer', A.axo({ cheer: true }), 'axo'));
-    out.push(cell('깡총이', A.axo(), 'axo'));
+    if (!only) {
+      out.push(cell('idle 기본', A.capy(), 'idle'));
+      out.push(cell('happy', A.capy({ mood: 'happy' }), 'happy'));
+      out.push(cell('전체착용1', A.capy({ wear: { head: 'crown', face: 'sunglasses', neck: 'scarf', back: 'cape', hand: 'balloon' }, mood: 'happy' }), 'full'));
+      out.push(cell('전체착용2', A.capy({ wear: { head: 'straw', face: 'glasses', neck: 'bowtie', back: 'wings', hand: 'pencil' }, mood: 'happy' }), 'full'));
+      out.push(cell('전체착용3', A.capy({ wear: { head: 'wizard', face: 'heartglasses', neck: 'medal', back: 'angel', hand: 'wand' }, mood: 'happy' }), 'full'));
+      out.push(cell('전체착용4', A.capy({ wear: { head: 'gradcap', face: 'mask', neck: 'necklace', back: 'rainbowCape', hand: 'bananaBunch' }, mood: 'happy' }), 'full'));
+      out.push(cell('깡총이 cheer', A.axo({ cheer: true }), 'axo'));
+      out.push(cell('깡총이', A.axo(), 'axo'));
+    }
     A.SHOP.forEach(function (it) {
-      var svg = it.slot === 'bg' ? A.prop(it.id, true) : A.capy({ wear: (function () { var w = {}; w[it.slot] = it.id; return w; })(), mood: 'happy', view: A.VIEW[it.slot] });
-      out.push(cell(it.name, svg, it.slot));
+      if (only && it.slot !== only) return;
+      var w = {}; w[it.slot] = it.id;
+      var svg = it.slot === 'bg' ? '<div class="propbox" style="width:' + (size - 20) + 'px">' + A.prop(it.id, true) + '</div>' : A.capy({ wear: w, mood: 'happy', view: A.VIEW[it.slot] });
+      out.push(cell(it.id + ' · ' + it.name, svg, it.slot));
     });
     document.getElementById('gal').innerHTML = out.join('');
-    document.getElementById('scene').innerHTML = A.capy() + A.axo({ cheer: true });
+    if (showScene) document.getElementById('scene').innerHTML = A.capy() + A.axo({ cheer: true }); else document.getElementById('scene').remove();
+    var svgs = document.querySelectorAll('#gal svg');
+    for (var i = 0; i < svgs.length; i++) { svgs[i].style.width = (size - 8) + 'px'; svgs[i].style.height = 'auto'; svgs[i].style.maxHeight = (size - 8) + 'px'; }
   } catch (e) {
     document.getElementById('err').textContent = 'ERROR: ' + e.message + '\n' + (e.stack || '');
   }
