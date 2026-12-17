@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-칠판아이콘';
+const APP_VER = '12.18-깜빡임';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -646,15 +646,39 @@ function stkW(id) {
   const r = A.itemRatio ? A.itemRatio(id) : 1;
   return base * Math.min(1, r) * ((k && k.s) || 1);
 }
-function stkBoardHTML(extra) {
-  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map((k, i) => {
-    const pic = A.item(k.id); if (!pic) return '';
-    const on = stkEdit && stkSel === k.id;
-    const nm = (A.SHOP.find(x => x.id === k.id) || {}).name || k.id;
-    return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" role="img" aria-label="' + esc(nm) + ' 스티커" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg);z-index:' + (i + 1) + '">' + pic +
-      (on ? '<button class="stkx" data-unstick="' + esc(k.id) + '" aria-label="떼기">✕</button>' : '') + '</div>';
-  }).join('') + (extra || '') + '</div>';
+// 스티커 한 개의 DOM(문자열). 전체를 다시 그리지 않고 이 조각만 붙였다 뗀다.
+function stkNodeHTML(k, i) {
+  const pic = A.item(k.id); if (!pic) return '';
+  const on = stkEdit && stkSel === k.id;
+  const nm = (A.SHOP.find(x => x.id === k.id) || {}).name || k.id;
+  const z = ((i == null ? stkList().indexOf(k) : i) + 1);
+  return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" role="img" aria-label="' + esc(nm) + ' 스티커" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg);z-index:' + z + '">' + pic +
+    (on ? '<button class="stkx" data-unstick="' + esc(k.id) + '" aria-label="떼기">✕</button>' : '') + '</div>';
 }
+function stkBoardHTML(extra) {
+  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map(stkNodeHTML).join('') + (extra || '') + '</div>';
+}
+// 보드 위에서 그 스티커의 DOM 요소를 찾는다
+function stkEl(id) {
+  const board = document.getElementById('board'); if (!board) return null;
+  return Array.prototype.find.call(board.querySelectorAll('.stk'), el => el.dataset.stk === id) || null;
+}
+// 크기·회전은 그 스티커 요소에만 바로 반영한다 (전체 다시 그리기 없음 → 깜빡임 없음)
+function stkApplyStyle(id) {
+  const el = stkEl(id), k = stkOf(id); if (!el || !k) return;
+  el.style.width = stkW(id).toFixed(1) + '%';
+  el.style.transform = 'translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg)';
+}
+// 겹침 순서(앞으로/뒤로)만 z-index로 반영한다
+function stkApplyZ() { stkList().forEach((k, i) => { const el = stkEl(k.id); if (el) el.style.zIndex = String(i + 1); }); }
+// 스티커를 보드에 붙이거나 뗀다 — 캐릭터·버튼 영역은 건드리지 않는다
+function stkAddNode(id) {
+  const board = document.getElementById('board'), k = stkOf(id);
+  if (!board || !k || stkEl(id)) return;
+  board.insertAdjacentHTML('beforeend', stkNodeHTML(k));
+  const el = stkEl(id); if (el) stkBindEl(el, board);
+}
+function stkRemoveNode(id) { const el = stkEl(id); if (el) el.remove(); stkApplyZ(); }
 function stkMarkSel() {
   const board = document.getElementById('board'); if (!board) return;
   board.querySelectorAll('.stk').forEach(el => {
@@ -668,52 +692,107 @@ function stkMarkSel() {
 }
 function stkBindUnstick() {
   const board = document.getElementById('board'); if (!board) return;
-  board.querySelectorAll('[data-unstick]').forEach(b => b.onclick = e => { e.stopPropagation(); sTap(); stkUnstick(b.dataset.unstick); home(); });
+  board.querySelectorAll('[data-unstick]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); sTap();
+    const id = b.dataset.unstick;
+    stkUnstick(id); stkRemoveNode(id); stkMarkSel(); stkSelSync();
+  });
+}
+let stkDrag = null;
+// 스티커 하나에 끌어 옮기기 손잡이를 붙인다 (한 번만)
+function stkBindEl(el, board) {
+  if (!el || el.__stkBound) return;
+  el.__stkBound = true;
+  el.addEventListener('pointerdown', e => {
+    if (!stkEdit) return;
+    if (e.target.closest('[data-unstick]')) return;
+    const k = stkOf(el.dataset.stk); if (!k) return;
+    e.preventDefault();
+    if (stkSel !== k.id) { stkSel = k.id; stkMarkSel(); stkSelSync(); }
+    const r = board.getBoundingClientRect();
+    stkDrag = { id: k.id, r: r, ox: k.x - ((e.clientX - r.left) / r.width) * 100, oy: k.y - ((e.clientY - r.top) / r.height) * 100, el: el };
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    el.classList.add('grab');
+  });
+  el.addEventListener('pointermove', e => {
+    if (!stkDrag || stkDrag.id !== el.dataset.stk) return;
+    e.preventDefault();
+    const k = stkOf(stkDrag.id); if (!k) return;
+    k.x = clampN(((e.clientX - stkDrag.r.left) / stkDrag.r.width) * 100 + stkDrag.ox, -4, 104);
+    k.y = clampN(((e.clientY - stkDrag.r.top) / stkDrag.r.height) * 100 + stkDrag.oy, -4, 104);
+    el.style.left = k.x.toFixed(1) + '%'; el.style.top = k.y.toFixed(1) + '%';
+  });
+  const end = () => { if (!stkDrag) return; stkDrag = null; el.classList.remove('grab'); save(); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
 }
 function stkBind() {
   const board = document.getElementById('board'); if (!board || !stkEdit) return;
-  let drag = null;
-  board.querySelectorAll('.stk').forEach(el => {
-    el.addEventListener('pointerdown', e => {
-      if (!stkEdit) return;
-      if (e.target.closest('[data-unstick]')) return;
-      const k = stkOf(el.dataset.stk); if (!k) return;
-      e.preventDefault();
-      if (stkSel !== k.id) { stkSel = k.id; stkMarkSel(); stkPanelSync(); }
-      const r = board.getBoundingClientRect();
-      drag = { id: k.id, r: r, ox: k.x - ((e.clientX - r.left) / r.width) * 100, oy: k.y - ((e.clientY - r.top) / r.height) * 100, el: el };
-      try { el.setPointerCapture(e.pointerId); } catch (err) {}
-      el.classList.add('grab');
-    });
-    el.addEventListener('pointermove', e => {
-      if (!drag || drag.id !== el.dataset.stk) return;
-      e.preventDefault();
-      const k = stkOf(drag.id); if (!k) return;
-      k.x = clampN(((e.clientX - drag.r.left) / drag.r.width) * 100 + drag.ox, -4, 104);
-      k.y = clampN(((e.clientY - drag.r.top) / drag.r.height) * 100 + drag.oy, -4, 104);
-      el.style.left = k.x.toFixed(1) + '%'; el.style.top = k.y.toFixed(1) + '%';
-    });
-    const end = () => { if (!drag) return; drag = null; el.classList.remove('grab'); save(); };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-    el.addEventListener('lostpointercapture', end);
-  });
+  board.querySelectorAll('.stk').forEach(el => stkBindEl(el, board));
   stkBindUnstick();
 }
+// 지금 고른 스티커 (보드에 붙어 있을 때만)
+function stkSelNow() {
+  if (!stkSel) return null;
+  const it = A.SHOP.find(x => x.id === stkSel);
+  return it && stkOf(it.id) ? it : null;
+}
+function stkCountText() { return '붙인 스티커 ' + Object.keys(stkPlaced()).length + ' / ' + S.items.owned.length + '개'; }
+function stkSelBarInner() {
+  const sel = stkSelNow(); if (!sel) return '';
+  return '<span class="nm grow"><b class="jua">' + esc(sel.name) + '</b></span>' +
+    '<button data-stkact="small">작게</button><button data-stkact="big">크게</button>' +
+    '<button data-stkact="rot">돌리기</button><button data-stkact="front">앞으로</button><button data-stkact="back">뒤로</button>' +
+    '<button class="red" data-stkact="off">떼기 ✕</button>';
+}
+function stkSelHTML() {
+  return stkSelNow() ? '<div class="stksel">' + stkSelBarInner() + '</div>'
+    : '<p class="muted" style="margin:0">붙인 스티커를 손가락으로 끌어 옮겨 보세요. 아래 스티커함에서 톡 누르면 붙어요.</p>';
+}
+function stkBindSelBar() {
+  const p = document.getElementById('stkpanel'); if (!p) return;
+  const bar = p.querySelector('.stksel'); if (!bar) return;
+  bar.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => stkAct(b.dataset.stkact));
+}
+// 작게·크게·돌리기·앞으로·뒤로·떼기: 보드의 그 스티커만 DOM으로 바로 고친다
+function stkAct(a) {
+  const id = stkSel; if (!id || !stkOf(id)) return;
+  sTap();
+  if (a === 'small') { stkScale(id, 1 / 1.25); stkApplyStyle(id); }
+  else if (a === 'big') { stkScale(id, 1.25); stkApplyStyle(id); }
+  else if (a === 'rot') { stkRot(id); stkApplyStyle(id); }
+  else if (a === 'front') { stkMove(id, 1); stkApplyZ(); }
+  else if (a === 'back') { stkMove(id, -1); stkApplyZ(); }
+  else if (a === 'off') { stkUnstick(id); stkRemoveNode(id); stkMarkSel(); stkSelSync(); }
+}
+// 고른 표시(테두리·스티커함 ✓·개수)만 갱신한다. 스티커함을 통째로 다시 그리지 않는다.
+function stkSelSync() {
+  const p = document.getElementById('stkpanel'); if (!p) return;
+  const placed = stkPlaced();
+  p.querySelectorAll('[data-pick]').forEach(b => {
+    const id = b.dataset.pick, on = !!placed[id];
+    b.classList.toggle('on', on); b.classList.toggle('try', stkSel === id);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const sp = b.querySelector('span'), it = A.SHOP.find(x => x.id === id);
+    if (sp && it) sp.textContent = it.name + (on ? ' ✓' : '');
+  });
+  const cnt = document.getElementById('stkCount'); if (cnt) cnt.textContent = stkCountText();
+  const first = p.firstElementChild;
+  const bar = first && first.classList.contains('stksel') ? first : null;
+  const want = stkSelNow();
+  if (want && bar) { bar.innerHTML = stkSelBarInner(); stkBindSelBar(); }
+  else if (want && !bar) { p.insertAdjacentHTML('afterbegin', '<div class="stksel">' + stkSelBarInner() + '</div>'); if (first) first.remove(); stkBindSelBar(); }
+  else if (!want && bar) { bar.insertAdjacentHTML('beforebegin', stkSelHTML()); bar.remove(); }
+}
 function stkPanelInner() {
-  const placed = stkPlaced(), sel = stkSel ? A.SHOP.find(x => x.id === stkSel) : null;
-  return (sel && placed[sel.id]
-    ? '<div class="stksel"><span class="nm grow"><b class="jua">' + esc(sel.name) + '</b></span>' +
-      '<button data-stkact="small">작게</button><button data-stkact="big">크게</button>' +
-      '<button data-stkact="rot">돌리기</button><button data-stkact="front">앞으로</button><button data-stkact="back">뒤로</button>' +
-      '<button class="red" data-stkact="off">떼기 ✕</button></div>'
-    : '<p class="muted" style="margin:0">붙인 스티커를 손가락으로 끌어 옮겨 보세요. 아래 스티커함에서 톡 누르면 붙어요.</p>') +
-    '<div class="row" style="justify-content:space-between;padding:0 2px"><b class="jua" style="font-size:18px">내 스티커함</b><span class="muted">붙인 스티커 ' + Object.keys(placed).length + ' / ' + S.items.owned.length + '개</span></div>' +
+  return stkSelHTML() +
+    '<div class="row" style="justify-content:space-between;padding:0 2px"><b class="jua" style="font-size:18px">내 스티커함</b><span class="muted" id="stkCount">' + stkCountText() + '</span></div>' +
     (S.items.owned.length
       ? '<div class="stklist">' + S.items.owned.map(id => {
           const it = A.SHOP.find(x => x.id === id); if (!it) return '';
           const pic = A.item(id); if (!pic) return '';
-          const on = !!placed[id];
+          const on = !!stkOf(id);
           return '<button class="stkcell' + (on ? ' on' : '') + (stkSel === id ? ' try' : '') + '" data-pick="' + esc(id) + '" aria-pressed="' + on + '">' + pic +
             '<span>' + esc(it.name) + (on ? ' ✓' : '') + '</span></button>';
         }).join('') + '</div>'
@@ -725,22 +804,12 @@ function stkBindPanel() {
   const p = document.getElementById('stkpanel'); if (!p) return;
   p.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
     const id = b.dataset.pick; sTap();
-    if (stkOf(id)) {
-      stkSel = id; stkMarkSel(); stkPanelSync();
-      const sc = document.querySelector('.scene'); if (sc) sc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    } else { stkPlace(id); home(); }
+    if (stkOf(id)) stkSel = id;
+    else { stkPlace(id); stkAddNode(id); }
+    stkMarkSel(); stkSelSync();
+    const sc = document.querySelector('.scene'); if (sc) sc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
-  p.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => {
-    const a = b.dataset.stkact, id = stkSel; if (!id) return;
-    sTap();
-    if (a === 'small') stkScale(id, 1 / 1.25);
-    else if (a === 'big') stkScale(id, 1.25);
-    else if (a === 'rot') stkRot(id);
-    else if (a === 'front') stkMove(id, 1);
-    else if (a === 'back') stkMove(id, -1);
-    else if (a === 'off') stkUnstick(id);
-    home();
-  });
+  p.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => stkAct(b.dataset.stkact));
 }
 
 // ---------- 꾸미기 가게 ----------
