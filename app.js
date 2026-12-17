@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.21-제자리피드백';
+const APP_VER = '12.21-제자리피드백2';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -404,7 +404,7 @@ function bindPlay(p) {
 }
 document.addEventListener('keydown', e => {
   if (!session || document.querySelector('.fb')) { if (e.key === 'Enter' && document.getElementById('fbNext')) document.getElementById('fbNext').click(); return; }
-  if (document.querySelector('.fbin')) { if (e.key === 'Enter') { const b = document.getElementById('fbNext'); if (b) b.click(); else { const z = document.getElementById('keys'); if (z && z.onclick) z.onclick(); } } return; }
+  if (document.querySelector('.fbin')) { if (e.key === 'Enter') { const b = document.getElementById('fbNext'); if (b) b.click(); else if (fbAdvance) fbAdvance(); } return; }
   if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === '.') key('.'); else if (e.key === 'Backspace') key('del'); else if (e.key === 'Enter') key('ok'); else if (e.key === 'Tab') { e.preventDefault(); key('tab'); }
 });
 function key(k) {
@@ -481,13 +481,15 @@ function fbOpen(html) {
   z.innerHTML = html;
   return z;
 }
-let fbNextT = null;
+let fbNextT = null, fbAdvance = null; // 피드백에서 다음 문제로 넘기는 함수 (맞았어 카드를 눌러도 넘어간다)
 function showGood() {
   // 밑에서 올라오는 팝업 시트 대신 키패드 자리에서 제자리로 (0.95초 뒤 저절로 다음 문제)
   const z = fbOpen('<div class="fbin good"><span class="fig">' + A.capy({ mood: 'happy' }) + '</span><div><div class="msg">⭕ 맞았어!</div><div class="sub">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div></div>');
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('glow');
-  const go2 = () => { if (!fbNextT) return; clearTimeout(fbNextT); fbNextT = null; if (!document.querySelector('.fb')) next(); };
-  if (z) z.onclick = go2;
+  const go2 = () => { if (!fbNextT) return; clearTimeout(fbNextT); fbNextT = null; fbAdvance = null; if (!document.querySelector('.fb')) next(); };
+  // 확인 버튼을 누른 그 클릭이 키패드 영역까지 올라오므로, 새로 그린 카드에만 손가락을 받는다
+  const card = z && z.querySelector('.fbin'); if (card) card.onclick = go2;
+  fbAdvance = go2;
   fbNextT = setTimeout(go2, 950);
 }
 function showBad(p, tag) {
@@ -495,6 +497,7 @@ function showBad(p, tag) {
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('shake');
   fbOpen('<div class="fbin bad"><span class="fig">' + A.axo({ cheer: true }) + '</span><div class="grow"><div class="ansline">정답은 <b>' + esc(E.questionText(p)) + ' = ' + esc(E.answerText(p)) + '</b></div><div class="sub"><span class="tag">' + esc(T.label) + '</span> 천천히 다시 확인해 봐요.</div><div class="sub2">이 문제는 이따 한 번 더 나와요.</div></div></div>' +
     '<button class="main fbnext" id="fbNext">다음 문제</button>');
+  fbAdvance = next;
   const b = document.getElementById('fbNext'); if (b) b.onclick = () => next();
 }
 function flyBanana() {

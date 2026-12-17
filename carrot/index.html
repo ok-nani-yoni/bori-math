@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=22">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=22">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=22">
+<link rel="manifest" href="manifest.webmanifest?v=23">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=23">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=23">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -123,7 +123,7 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px 14px;background:var(--water2);border-radius:26px 26px 0 0}
 .keys button{font-size:28px;min-height:58px;border-radius:16px}
 /* 정답·오답: 밑에서 올라오는 팝업 대신 키패드 자리에서 제자리로 바뀐다 (화면이 출렁이지 않게 높이를 지킨다) */
-.keys.fbzone{display:block}
+.keys.fbzone{display:flex;flex-direction:column;justify-content:center}
 .fbin{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;background:var(--card);box-shadow:0 2px 0 var(--line);animation:fbin .16s ease-out}
 .fbin .fig svg{height:56px;width:auto;display:block;animation:none}
 .fbin .msg{font-family:Jua,sans-serif;font-size:22px;line-height:1.2}
@@ -321,9 +321,9 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=22"></script>
-<script src="art.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="engine.js?v=23"></script>
+<script src="art.js?v=23"></script>
+<script src="app.js?v=23"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';
