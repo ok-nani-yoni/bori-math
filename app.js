@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.19-스티커레이어2';
+const APP_VER = '12.19-스티커레이어3';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -961,11 +961,11 @@ const BOX_PRICE = 30;
 function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
 function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
 let shopTab = 'all', tryId = '';
-// 가게 미리보기: 아직 안 붙인 스티커를 붙일 자리에 살짝 보여 준다
+// 가게 미리보기: 아직 안 붙인 스티커를 붙일 자리에 살짝 보여 준다 (미리보기는 늘 캐릭터 앞에 보이게)
 function stkPreview(it) {
   if (!it || stkOf(it.id)) return '';
   const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50], w = (A.STK_W && A.STK_W[it.slot]) || 24;
-  return '<div class="stk prev" data-anchor="' + stkAnchorBySlot(it.id) + '" data-layer="' + stkDefaultLayer(it.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%);z-index:' + (stkDefaultLayer(it.id) === 'back' ? 50 : 150) + '">' +
+  return '<div class="stk prev" data-anchor="' + stkAnchorBySlot(it.id) + '" data-layer="' + stkDefaultLayer(it.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' +
     '<div class="stkmv"><div class="stkrt">' + A.item(it.id) + '</div></div></div>';
 }
 function shop() {
