@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
-const APP_VER = '12.20-당근연속보너스';
+const APP_VER = '12.21-당근제자리피드백';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -389,7 +389,7 @@ function toolsHTML() { return '<div class="tools"><span class="muted">손가락�
 function keysHTML(p) {
   const k = n => '<button data-k="' + n + '">' + n + '</button>';
   const multi = fieldsFor(p).length > 1, blank = '<button disabled aria-hidden="true"></button>';
-  return '<div class="keys">' + k(7) + k(8) + k(9) + '<button data-k="del" aria-label="지우기">⌫</button>' +
+  return '<div class="keys" id="keys">' + k(7) + k(8) + k(9) + '<button data-k="del" aria-label="지우기">⌫</button>' +
     k(4) + k(5) + k(6) + '<button data-k="clear_all" aria-label="한꺼번에 지우기" style="font-size:19px">지움</button>' +
     k(1) + k(2) + k(3) + '<button class="ok" data-k="ok">확인</button>' +
     (p.kind === 'dec' ? '<button data-k=".">.</button>' : blank) + k(0) +
@@ -438,10 +438,11 @@ function bindPlay(p) {
 }
 document.addEventListener('keydown', e => {
   if (!session || document.querySelector('.fb')) { if (e.key === 'Enter' && document.getElementById('fbNext')) document.getElementById('fbNext').click(); return; }
+  if (document.querySelector('.fbin')) { if (e.key === 'Enter') { const b = document.getElementById('fbNext'); if (b) b.click(); else { const z = document.getElementById('keys'); if (z && z.onclick) z.onclick(); } } return; }
   if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === '.') key('.'); else if (e.key === 'Backspace') key('del'); else if (e.key === 'Enter') key('ok'); else if (e.key === 'Tab') { e.preventDefault(); key('tab'); }
 });
 function key(k) {
-  const F = fieldsState; if (!F || !session || document.querySelector('.fb')) return;
+  const F = fieldsState; if (!F || !session || document.querySelector('.fb') || document.querySelector('.fbin')) return;
   const f = F.list[F.on];
   if (k !== 'ok') sTap();
   if (k === 'del') f.v = f.v.slice(0, -1);
@@ -462,6 +463,7 @@ function response() {
 function empty() { return fieldsState.list.every(f => f.v === ''); }
 function submit() {
   const s = session, p = s.p;
+  if (document.querySelector('.fbin')) return; // 피드백이 떠 있는 동안 다시 채점하지 않는다
   if (empty() && s.type !== 'diag') return; // 빈칸으로 제출 방지 (진단에서는 '모르겠어요'로 넘어갈 수 있음)
   if (s.type !== 'diag') { // 몫·나머지, 분수의 빈 칸이 있으면 그 칸으로 옮기고 채점하지 않음
     const F = fieldsState.list;
@@ -503,22 +505,31 @@ function updateReview(id, ok) {
   else { r.box = 0; r.due = addDays(today(), 1); }
 }
 const CHEERS = ['좋아! 당근 하나 더!', '정답! 콩이가 꿀꿀 신났어!', '와, 척척이다!', '맞았어! 깡총이가 깡충깡충 뛰어!', '최고야!'];
+// 정답·오답은 밑에서 올라오는 팝업 시트 대신, 키패드 자리에 제자리에서 바뀐다
+function fbOpen(html) {
+  const z = document.getElementById('keys'); if (!z) return null;
+  if (!z.dataset.h) z.dataset.h = z.offsetHeight; // 원래 키패드 높이만큼 자리를 지켜 화면이 출렁이지 않게
+  z.style.minHeight = z.dataset.h + 'px';
+  z.classList.add('fbzone');
+  z.setAttribute('aria-live', 'polite');
+  z.innerHTML = html;
+  return z;
+}
+let fbNextT = null;
 function showGood() {
-  const fb = document.createElement('div'); fb.className = 'fb good';
-  fb.innerHTML = '<div class="who">' + A.capy({ mood: 'happy' }) + '<div class="ans">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div>';
-  document.body.appendChild(fb); confetti(14);
+  // 밑에서 올라오는 팝업 시트 대신 키패드 자리에서 제자리로 (0.95초 뒤 저절로 다음 문제)
+  const z = fbOpen('<div class="fbin good"><span class="fig">' + A.capy({ mood: 'happy' }) + '</span><div><div class="msg">⭕ 맞았어!</div><div class="sub">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div></div>');
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('glow');
-  setTimeout(() => closeFb(fb, next), 1000);
+  const go2 = () => { if (!fbNextT) return; clearTimeout(fbNextT); fbNextT = null; if (!document.querySelector('.fb')) next(); };
+  if (z) z.onclick = go2;
+  fbNextT = setTimeout(go2, 950);
 }
 function showBad(p, tag) {
   const T = E.TAGS[tag] || E.TAGS.slip;
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('shake');
-  const fb = document.createElement('div'); fb.className = 'fb';
-  fb.innerHTML = '<div class="who">' + A.axo({ cheer: true }) + '<div><div class="muted">정답은</div><div class="ans">' + esc(E.solvedText(p)) + '</div></div></div>' +
-    '<p><span class="tag">' + esc(T.label) + '</span> ' + esc(T.tip) + '</p><p class="muted">깡총이: 괜찮아! 이 문제는 이따가 한 번 더 나올 거야.</p>' +
-    '<button class="main" id="fbNext" style="width:100%">알겠어!</button>';
-  document.body.appendChild(fb);
-  document.getElementById('fbNext').onclick = () => closeFb(fb, next);
+  fbOpen('<div class="fbin bad"><span class="fig">' + A.axo({ cheer: true }) + '</span><div class="grow"><div class="ansline">정답은 <b>' + esc(E.solvedText(p)) + '</b></div><div class="sub"><span class="tag">' + esc(T.label) + '</span> 천천히 다시 확인해 봐요.</div><div class="sub2">이 문제는 이따 한 번 더 나와요.</div></div></div>' +
+    '<button class="main fbnext" id="fbNext">다음 문제</button>');
+  const b = document.getElementById('fbNext'); if (b) b.onclick = () => next();
 }
 function flyBanana() {
   const tgt = document.getElementById('banCount'); if (!tgt) return;

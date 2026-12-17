@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=21">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=21">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=21">
+<link rel="manifest" href="manifest.webmanifest?v=22">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=22">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -122,6 +122,18 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .fq .box{height:auto;min-height:1.1em;min-width:1.3em;font-size:.85em}
 .keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px 14px;background:var(--water2);border-radius:26px 26px 0 0}
 .keys button{font-size:28px;min-height:58px;border-radius:16px}
+/* 정답·오답: 밑에서 올라오는 팝업 대신 키패드 자리에서 제자리로 바뀐다 (화면이 출렁이지 않게 높이를 지킨다) */
+.keys.fbzone{display:block}
+.fbin{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;background:var(--card);box-shadow:0 2px 0 var(--line);animation:fbin .16s ease-out}
+.fbin .fig svg{height:56px;width:auto;display:block;animation:none}
+.fbin .msg{font-family:Jua,sans-serif;font-size:22px;line-height:1.2}
+.fbin .ansline{font-family:Jua,sans-serif;font-size:19px;line-height:1.25}
+.fbin .sub{font-size:14px;color:var(--soft);margin-top:3px}
+.fbin .sub2{font-size:13px;color:var(--soft);margin-top:1px}
+.fbin.good{background:#e3fbf3;color:#14523f}
+.fbin.bad{background:#fff3f1;color:#7a2b22}
+.keys .fbnext{width:100%;margin-top:8px;min-height:52px;font-size:20px}
+@keyframes fbin{from{opacity:.75;transform:scale(.985)}to{opacity:1;transform:none}}
 .keys .ok{grid-row:span 2;background:var(--water);color:#fff;box-shadow:0 4px 0 #e0607f;font-size:24px}
 .fb{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;background:var(--card);border-radius:26px 26px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003;animation:up .25s ease-out;z-index:5}
 .fb.good{background:#e3fbf3;color:#14523f}
@@ -309,9 +321,9 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=21"></script>
-<script src="art.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="engine.js?v=22"></script>
+<script src="art.js?v=22"></script>
+<script src="app.js?v=22"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';
