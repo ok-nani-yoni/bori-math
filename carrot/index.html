@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="당근 밭 연산">
-<link rel="manifest" href="manifest.webmanifest?v=13">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=13">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=13">
+<link rel="manifest" href="manifest.webmanifest?v=14">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=14">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -230,6 +230,11 @@ button:active{transform:translateY(2px) scale(.95)}
 .stkboard{position:absolute;inset:0;pointer-events:none;z-index:2}
 .stk{position:absolute;pointer-events:none;transform-origin:50% 50%}
 .stk .stkpic{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #0001)}
+/* 스티커가 붙은 캐릭터와 같은 박자로 같이 움직인다 (main: 보리·콩이, sub: 몽글이·깡총이) */
+.stk .stkmv{display:block;transform-origin:50% 100%}
+.stk .stkrt{display:block;width:100%}
+.stk[data-anchor="main"] .stkmv{animation:bob 2.8s ease-in-out infinite}
+.stk[data-anchor="sub"] .stkmv{animation:swim 3.4s ease-in-out infinite}
 .stk.prev{opacity:.92;animation:pop .6s var(--spring)}
 .stkboard.edit .stk{pointer-events:auto;touch-action:none;cursor:grab}
 .stkboard.edit .stk.grab{cursor:grabbing}
@@ -237,6 +242,7 @@ button:active{transform:translateY(2px) scale(.95)}
 .stkx{position:absolute!important;right:-16px;top:-16px;width:32px;height:32px;min-height:0;min-width:0;padding:0;border-radius:99px;background:var(--red);color:#fff;font-size:16px;line-height:32px;text-align:center;box-shadow:0 2px 6px #0004;z-index:5;font-family:Jua,sans-serif}
 .stkbtn{position:absolute;right:12px;bottom:12px;z-index:3;min-height:40px;font-size:15px;padding:6px 14px;border-radius:99px;background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line);font-family:Jua,sans-serif}
 .scene.editing .chars .capy,.scene.editing .chars .axo{animation:none}
+.scene.editing .stk .stkmv{animation:none}
 .scene.editing .chars{opacity:.98}
 .stkpanel{padding:14px 16px calc(24px + env(safe-area-inset-bottom));display:grid;gap:10px}
 .stksel{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 var(--line)}
@@ -278,9 +284,9 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=13"></script>
-<script src="art.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="engine.js?v=14"></script>
+<script src="art.js?v=14"></script>
+<script src="app.js?v=14"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';

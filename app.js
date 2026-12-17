@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.18-깜빡임';
+const APP_VER = '12.18-함께움직임';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -217,11 +217,12 @@ function home() {
     goalHTML() +
     '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>');
   if (stkEdit) {
-    stkBind(); stkBindPanel();
+    stkBind(); stkBindPanel(); stkSyncAnim();
     document.getElementById('stkDone').onclick = () => { stkEdit = false; stkSel = null; save(); sYay(); go('home'); };
     document.getElementById('stkBack').onclick = () => { stkEdit = false; stkSel = null; go('home'); };
     return;
   }
+  stkSyncAnim();
   document.getElementById('stkbtn').onclick = () => { stkEdit = true; stkSel = null; sTap(); home(); };
   document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
@@ -600,7 +601,11 @@ let stkEdit = false, stkSel = null;
 function stkList() {
   if (!Array.isArray(S.items.stickers)) S.items.stickers = [];
   const num = (v, d) => isFinite(+v) ? +v : d;
-  S.items.stickers.forEach(k => { k.x = num(k.x, 50); k.y = num(k.y, 50); k.s = num(k.s, 1); k.r = num(k.r, 0); });
+  S.items.stickers.forEach(k => {
+    k.x = num(k.x, 50); k.y = num(k.y, 50); k.s = num(k.s, 1); k.r = num(k.r, 0);
+    // 캐릭터와 함께 움직일지(붙은 곳): main(보리·콩이) · sub(몽글이·깡총이) · bg(배경)
+    if (k.anchor !== 'main' && k.anchor !== 'sub' && k.anchor !== 'bg') k.anchor = stkAnchorBySlot(k.id);
+  });
   return S.items.stickers;
 }
 function stkOf(id) { return stkList().find(k => k.id === id); }
@@ -627,7 +632,9 @@ function stkPlace(id) {
   if (!stkOf(id)) {
     const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50];
     let h = 0; for (const c of id) h += c.charCodeAt(0);
-    stkList().push({ id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0 });
+    const k = { id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0 };
+    k.anchor = stkAnchorAt(k.x, k.y) || stkAnchorBySlot(id);
+    stkList().push(k);
   }
   stkSel = id; save();
 }
@@ -646,13 +653,56 @@ function stkW(id) {
   const r = A.itemRatio ? A.itemRatio(id) : 1;
   return base * Math.min(1, r) * ((k && k.s) || 1);
 }
+// ---------- 캐릭터와 함께 움직이기 ----------
+// 스티커가 붙은 곳: main(보리·콩이) · sub(몽글이·깡총이) · bg(배경)
+function stkAnchorBySlot(id) {
+  const it = A.SHOP.find(x => x.id === id), slot = it && it.slot;
+  if (slot === 'bg') return 'bg';
+  if (slot === 'axo') return 'sub';
+  return 'main';
+}
+// 캐릭터가 스티커판에서 차지하는 자리(%)
+function stkCharZone(sel) {
+  const sc = document.querySelector('.scene'), ch = sc && sc.querySelector('.chars ' + sel);
+  if (!sc || !ch) return null;
+  const b = sc.getBoundingClientRect(), r = ch.getBoundingClientRect();
+  if (!b.width || !b.height || !r.width || !r.height) return null;
+  return { x0: (r.left - b.left) / b.width * 100, x1: (r.right - b.left) / b.width * 100, y0: (r.top - b.top) / b.height * 100, y1: (r.bottom - b.top) / b.height * 100 };
+}
+// 그 자리(x, y)에 붙은 스티커가 어느 캐릭터를 따라 움직여야 하는지 (화면을 못 재면 null)
+function stkAnchorAt(x, y) {
+  const m = stkCharZone('.capy'), s = stkCharZone('.axo');
+  if (!m && !s) return null;
+  const inz = (z, pad) => !!z && x >= z.x0 - pad && x <= z.x1 + pad && y >= z.y0 - pad && y <= z.y1 + pad;
+  if (inz(m, 4)) return 'main';
+  if (inz(s, 2)) return 'sub';
+  return 'bg';
+}
+// 캐릭터와 스티커가 같은 박자로 움직이게 애니메이션 시작 시각을 맞춘다
+function stkSyncAnim() {
+  const sc = document.querySelector('.scene'); if (!sc) return;
+  [['main', '.capy'], ['sub', '.axo']].forEach(p => {
+    const ch = sc.querySelector('.chars ' + p[1]);
+    if (!ch || !ch.getAnimations) return;
+    const ca = ch.getAnimations(); if (!ca.length) return;
+    const t = ca[0].currentTime;
+    sc.querySelectorAll('.stk[data-anchor="' + p[0] + '"]').forEach(el => {
+      const mv = el.querySelector('.stkmv');
+      if (!mv || !mv.getAnimations) return;
+      const a = mv.getAnimations(); if (!a.length) return;
+      try { a[0].currentTime = t; } catch (e) {}
+    });
+  });
+}
 // 스티커 한 개의 DOM(문자열). 전체를 다시 그리지 않고 이 조각만 붙였다 뗀다.
 function stkNodeHTML(k, i) {
   const pic = A.item(k.id); if (!pic) return '';
   const on = stkEdit && stkSel === k.id;
   const nm = (A.SHOP.find(x => x.id === k.id) || {}).name || k.id;
   const z = ((i == null ? stkList().indexOf(k) : i) + 1);
-  return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" role="img" aria-label="' + esc(nm) + ' 스티커" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg);z-index:' + z + '">' + pic +
+  const an = k.anchor || stkAnchorBySlot(k.id);
+  return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" data-anchor="' + an + '" role="img" aria-label="' + esc(nm) + ' 스티커" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%);z-index:' + z + '">' +
+    '<div class="stkmv"><div class="stkrt" style="transform:rotate(' + (k.r || 0) + 'deg)">' + pic + '</div></div>' +
     (on ? '<button class="stkx" data-unstick="' + esc(k.id) + '" aria-label="떼기">✕</button>' : '') + '</div>';
 }
 function stkBoardHTML(extra) {
@@ -667,7 +717,8 @@ function stkEl(id) {
 function stkApplyStyle(id) {
   const el = stkEl(id), k = stkOf(id); if (!el || !k) return;
   el.style.width = stkW(id).toFixed(1) + '%';
-  el.style.transform = 'translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg)';
+  const rt = el.querySelector('.stkrt');
+  if (rt) rt.style.transform = 'rotate(' + (k.r || 0) + 'deg)';
 }
 // 겹침 순서(앞으로/뒤로)만 z-index로 반영한다
 function stkApplyZ() { stkList().forEach((k, i) => { const el = stkEl(k.id); if (el) el.style.zIndex = String(i + 1); }); }
@@ -677,6 +728,7 @@ function stkAddNode(id) {
   if (!board || !k || stkEl(id)) return;
   board.insertAdjacentHTML('beforeend', stkNodeHTML(k));
   const el = stkEl(id); if (el) stkBindEl(el, board);
+  stkSyncAnim();
 }
 function stkRemoveNode(id) { const el = stkEl(id); if (el) el.remove(); stkApplyZ(); }
 function stkMarkSel() {
@@ -722,7 +774,13 @@ function stkBindEl(el, board) {
     k.y = clampN(((e.clientY - stkDrag.r.top) / stkDrag.r.height) * 100 + stkDrag.oy, -4, 104);
     el.style.left = k.x.toFixed(1) + '%'; el.style.top = k.y.toFixed(1) + '%';
   });
-  const end = () => { if (!stkDrag) return; stkDrag = null; el.classList.remove('grab'); save(); };
+  const end = () => {
+    if (!stkDrag) return;
+    const id = stkDrag.id; stkDrag = null; el.classList.remove('grab');
+    // 옮긴 자리에 따라 어느 캐릭터를 따라 움직일지 다시 정한다
+    const k = stkOf(id); if (k) { const an = stkAnchorAt(k.x, k.y); if (an) { k.anchor = an; el.dataset.anchor = an; } }
+    save(); stkSyncAnim();
+  };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
   el.addEventListener('lostpointercapture', end);
@@ -835,7 +893,8 @@ let shopTab = 'all', tryId = '';
 function stkPreview(it) {
   if (!it || stkOf(it.id)) return '';
   const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50], w = (A.STK_W && A.STK_W[it.slot]) || 24;
-  return '<div class="stk prev" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' + A.item(it.id) + '</div>';
+  return '<div class="stk prev" data-anchor="' + stkAnchorBySlot(it.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' +
+    '<div class="stkmv"><div class="stkrt">' + A.item(it.id) + '</div></div></div>';
 }
 function shop() {
   const got = grantSpecials();
