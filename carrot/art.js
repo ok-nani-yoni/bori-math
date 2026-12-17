@@ -86,7 +86,7 @@
     const eye = (x) => happy
       ? '<path d="M' + (x - 5) + ' 60 q5 -6 10 0" stroke="#4a2530" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
       : '<circle cx="' + x + '" cy="59" r="4.6" fill="#4a2530"/><circle cx="' + (x + 1.6) + '" cy="57.4" r="1.6" fill="#fff"/>';
-    return '<svg viewBox="' + (opts.view || '0 0 200 160') + '" role="img" aria-label="아기돼지 콩이" class="capy">' +
+    return '<svg viewBox="' + (opts.view || '0 -12 200 172') + '" role="img" aria-label="아기돼지 콩이" class="capy">' +
       '<ellipse cx="108" cy="150" rx="70" ry="8" fill="#0002"/>' + behind +
       '<rect x="62" y="118" width="20" height="30" rx="9" fill="#f59ab4"/><rect x="134" y="118" width="20" height="30" rx="9" fill="#f59ab4"/>' +
       '<path d="M176 92 q14 -4 10 -14 q-4 -8 -10 -2 q-4 6 4 8 q10 0 12 -10" stroke="#f59ab4" stroke-width="4" fill="none" stroke-linecap="round"/>' +
@@ -107,7 +107,7 @@
   }
   function axo(opts) {
     opts = opts || {};
-    return '<svg viewBox="0 0 130 110" role="img" aria-label="토끼 깡총이" class="axo">' +
+    return '<svg viewBox="0 -8 130 118" role="img" aria-label="토끼 깡총이" class="axo">' +
       '<g transform="rotate(-8 50 30)"><ellipse cx="50" cy="20" rx="9" ry="24" fill="#fff" stroke="#e2d8d8" stroke-width="2"/><ellipse cx="50" cy="22" rx="4" ry="16" fill="#ffc2d4"/></g>' +
       '<g transform="rotate(12 76 30)"><ellipse cx="76" cy="20" rx="9" ry="24" fill="#fff" stroke="#e2d8d8" stroke-width="2"/><ellipse cx="76" cy="22" rx="4" ry="16" fill="#ffc2d4"/></g>' +
       '<ellipse cx="66" cy="90" rx="26" ry="17" fill="#fff" stroke="#e2d8d8" stroke-width="2"/><circle cx="92" cy="94" r="7" fill="#fff" stroke="#e2d8d8" stroke-width="2"/>' +
@@ -121,7 +121,7 @@
   }
   function banana(size) {
     size = size || 22;
-    return '<svg viewBox="0 0 40 40" width="' + size + '" height="' + size + '" aria-hidden="true" class="ban">' + carrotPath(2, 4, 1, 0) + '</svg>';
+    return '<svg viewBox="4.5 0 30 46" width="' + size + '" height="' + size + '" aria-hidden="true" class="ban">' + carrotPath(2, 4, 1, 0) + '</svg>';
   }
   // 가격: 하루 약 15당근. 싼 것은 바로, 비싼 것은 몇 주 모아야 살 수 있게.
   // need: 바나나 말고 조건으로 여는 특별 아이템 (streak=가장 긴 연속 학습일, mastered=익힌 단계 수)
@@ -174,6 +174,6 @@
     { id: 'rainbowCape', slot: 'back', name: '무지개 망토', price: 0, need: { streak: 14 }, hint: '14일 연속 공부하면 받아요' }
   ];
   function rarity(it) { return it.need ? ['special', '특별'] : it.price >= 140 ? ['legend', '전설'] : it.price >= 50 ? ['rare', '희귀'] : ['common', '보통']; }
-  const VIEW = { head: '4 -2 130 104', face: '2 30 110 88', neck: '40 50 130 104' };
+  const VIEW = { head: '4 -12 130 114', face: '2 30 110 88', neck: '40 50 130 104' };
   root.Art = { VIEW, capy, axo, banana, prop, props, SHOP, SLOTS, rarity };
 })(this);
