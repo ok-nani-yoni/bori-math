@@ -48,7 +48,15 @@
     medal: '<path d="M92 82 l8 18 l8 -18" stroke="#4aa8d8" stroke-width="6" fill="none" stroke-linejoin="round"/><circle cx="100" cy="107" r="9.5" fill="#ffc83d" stroke="#d99a00" stroke-width="2"/>' + star(100, 107, 5.2, '#fff3a0'),
     // ---------- 등 (몸 뒤 = 몸 그림 뒤에 깔림) ----------
     cape: '<path d="M48 72 q52 -16 104 0 l14 78 q-34 10 -58 -12 q-32 10 -60 -10z" fill="#e8483b" stroke="#b8281e" stroke-width="2"/><path d="M60 84 q40 -10 80 0" stroke="#c9362b" stroke-width="2" fill="none" opacity=".6"/>',
-    wings: '<g opacity=".95">'+ '<ellipse cx="38" cy="70" rx="22" ry="27" fill="#8fd3ff" stroke="#4aa8d8" stroke-width="2" transform="rotate(-16 38 70)"/>'+ '<ellipse cx="43" cy="103" rx="16" ry="18" fill="#8fd3ff" stroke="#4aa8d8" stroke-width="2" transform="rotate(14 43 103)"/>'+ '<ellipse cx="162" cy="70" rx="22" ry="27" fill="#ff8fb1" stroke="#e8609a" stroke-width="2" transform="rotate(16 162 70)"/>'+ '<ellipse cx="157" cy="103" rx="16" ry="18" fill="#ff8fb1" stroke="#e8609a" stroke-width="2" transform="rotate(-14 157 103)"/>'+ '<circle cx="33" cy="60" r="4.5" fill="#fff8"/><circle cx="167" cy="60" r="4.5" fill="#fff8"/>'+ '<circle cx="45" cy="100" r="3" fill="#ffd23f"/><circle cx="155" cy="100" r="3" fill="#ffd23f"/>'+ '</g>',
+    wings: '<g>'
++ '<ellipse cx="31" cy="66" rx="20" ry="29" fill="#8fd3ff" stroke="#3f95c9" stroke-width="2.4" transform="rotate(-26 31 66)"/>'
++ '<ellipse cx="40" cy="105" rx="15" ry="17" fill="#8fd3ff" stroke="#3f95c9" stroke-width="2.4" transform="rotate(18 40 105)"/>'
++ '<ellipse cx="169" cy="66" rx="20" ry="29" fill="#ff8fb1" stroke="#d4528a" stroke-width="2.4" transform="rotate(26 169 66)"/>'
++ '<ellipse cx="160" cy="105" rx="15" ry="17" fill="#ff8fb1" stroke="#d4528a" stroke-width="2.4" transform="rotate(-18 160 105)"/>'
++ '<circle cx="28" cy="58" r="4" fill="#dff2ff"/><circle cx="36" cy="74" r="2.6" fill="#dff2ff"/>'
++ '<circle cx="172" cy="58" r="4" fill="#ffe1ec"/><circle cx="164" cy="74" r="2.6" fill="#ffe1ec"/>'
++ '</g>',
+
 
     angel: '<g opacity=".97">'+ '<ellipse cx="34" cy="62" rx="19" ry="11" fill="#fff" stroke="#cfdbe6" stroke-width="2" transform="rotate(-40 34 62)"/>'+ '<ellipse cx="30" cy="81" rx="21" ry="12" fill="#fff" stroke="#cfdbe6" stroke-width="2" transform="rotate(-18 30 81)"/>'+ '<ellipse cx="34" cy="100" rx="19" ry="11" fill="#fff" stroke="#cfdbe6" stroke-width="2" transform="rotate(2 34 100)"/>'+ '<ellipse cx="166" cy="62" rx="19" ry="11" fill="#fff" stroke="#cfdbe6" stroke-width="2" transform="rotate(40 166 62)"/>'+ '<ellipse cx="170" cy="81" rx="21" ry="12" fill="#fff" stroke="#cfdbe6" stroke-width="2" transform="rotate(18 170 81)"/>'+ '<ellipse cx="166" cy="100" rx="19" ry="11" fill="#fff" stroke="#cfdbe6" stroke-width="2" transform="rotate(-2 166 100)"/>'+ '</g>',
 
