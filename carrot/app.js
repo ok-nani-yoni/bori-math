@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
-const APP_VER = '12.17-전체지움';
+const APP_VER = '12.17-소리';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -40,50 +40,48 @@ function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); }
 function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: false, via: '', at: '' }); }
 
 // ---------- 소리 ----------
-let actx = null;
-function audio() {
-  // 창을 내렸다 올리면 휴대폰이 소리를 멈추거나 끊어 버린다: 고장 난 소리는 버리고 새로 만든다
-  if (actx && (actx.state === 'closed' || actx.state === 'interrupted')) { try { actx.close(); } catch (e) {} actx = null; }
-  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state !== 'running') actx.resume().catch(() => {});
-  return actx;
-}
-function wakeAudio() {
-  if (document.visibilityState !== 'visible' || !actx) return;
-  if (actx.state !== 'running') {
-    const old = actx;
-    old.resume().then(() => { if (old.state !== 'running') throw 0; }).catch(() => { if (actx === old) { try { old.close(); } catch (e) {} actx = null; } });
-  }
-}
-document.addEventListener('visibilitychange', wakeAudio);
-addEventListener('pageshow', wakeAudio);
-addEventListener('focus', wakeAudio);
-// 휴대폰은 처음 손가락으로 누를 때 소리를 깨워야 한다 (아이폰 무음 스위치도 피함)
-function unlockAudio() {
-  try {
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    const a = audio(), o = a.createOscillator(), g = a.createGain();
-    g.gain.value = 0.0001; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.02);
-  } catch (e) {}
-}
-document.addEventListener('pointerdown', unlockAudio, { capture: true });
-document.addEventListener('touchend', unlockAudio, { capture: true });
-function tone(seq) {
-  if (!S.settings.sound) return;
-  try {
-    audio();
-    let t = actx.currentTime;
-    for (const [f, d, type] of seq) {
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
-      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d); t += d * .8;
+// 아이폰에서 창을 내렸다 올리거나 오래 두면 AudioContext가 멈춰 소리가 끊겼다.
+// 그래서 AudioContext를 쓰지 않고, 처음에 짧은 wav 소리 파일을 만들어 두고 누를 때마다 새 <audio>로 재생한다.
+// (민상법·일본어 앱에서 효과를 본 방식. 무음 스위치를 켜 둬도 소리가 난다)
+const SR = 22050;
+const SFXD = { // [주파수 또는 [시작,끝], 시작 시각, 길이, 파형, 크기]
+  good: [[660, 0, .12, 'sine', .2], [880, .1, .2, 'sine', .2]],
+  bad: [[300, 0, .16, 'triangle', .16], [240, .13, .22, 'triangle', .16]],
+  tap: [[[480, 620], 0, .05, 'sine', .12]],
+  yay: [523, 659, 784, 1046].map((f, i) => [f, i * .1, i === 3 ? .32 : .14, 'triangle', .18])
+};
+const SFXU = {};
+function wavURL(notes) {
+  const len = Math.ceil(SR * Math.max(...notes.map(n => n[1] + n[2] + .03))), buf = new Float32Array(len);
+  notes.forEach(([f, t0, d, type, v]) => {
+    const s0 = Math.floor(t0 * SR), n = Math.floor(d * SR); let ph = 0;
+    for (let i = 0; i < n && s0 + i < len; i++) {
+      const t = i / SR, fr = Array.isArray(f) ? f[0] + (f[1] - f[0]) * t / d : f; ph += fr / SR; const x = ph % 1;
+      const w = type === 'triangle' ? 1 - 4 * Math.abs(x - .5) : Math.sin(2 * Math.PI * ph);
+      buf[s0 + i] += w * v * 2.2 * Math.min(1, i / (.008 * SR)) * Math.min(1, (n - i) / (.02 * SR)) * Math.exp(-3 * t / d);
     }
-  } catch (e) {}
+  });
+  const b = new DataView(new ArrayBuffer(44 + len * 2)), W = (o, str) => { for (let i = 0; i < str.length; i++) b.setUint8(o + i, str.charCodeAt(i)); };
+  W(0, 'RIFF'); b.setUint32(4, 36 + len * 2, true); W(8, 'WAVE'); W(12, 'fmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, SR, true); b.setUint32(28, SR * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); W(36, 'data'); b.setUint32(40, len * 2, true);
+  for (let i = 0; i < len; i++) b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, buf[i])) * 32767, true);
+  return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
 }
-const sGood = () => tone([[660, .12], [880, .18]]);
-const sBad = () => tone([[300, .16, 'triangle'], [240, .22, 'triangle']]);
-const sTap = () => tone([[520, .05]]);
-const sYay = () => tone([[523, .12], [659, .12], [784, .12], [1046, .3]]);
+try { for (const k in SFXD) SFXU[k] = wavURL(SFXD[k]); } catch (e) {}
+function sfx(k) {
+  if (!S.settings.sound || !SFXU[k]) return;
+  try { const a = new Audio(SFXU[k]); a.setAttribute('playsinline', ''); const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+}
+const sGood = () => sfx('good');
+const sBad = () => sfx('bad');
+const sTap = () => sfx('tap');
+const sYay = () => sfx('yay');
+// 읽어 주기(speechSynthesis)도 창을 내렸다 올리면 멈춰 있는 경우가 있어 깨워 둔다
+document.addEventListener('visibilitychange', () => {
+  try { if (document.hidden) speechSynthesis.cancel(); else { speechSynthesis.cancel(); speechSynthesis.resume(); speechSynthesis.getVoices(); } } catch (e) {}
+});
+addEventListener('pageshow', e => { if (e.persisted) try { speechSynthesis.cancel(); } catch (x) {} });
+try { speechSynthesis.getVoices(); } catch (e) {}
 
 // ---------- 진도 ----------
 // ---------- 학년 (3월마다 한 학년씩 저절로 올라감) ----------
@@ -385,7 +383,10 @@ function readAloud(p) {
       .replace(/÷/g, ' 나누기 ')
       .replace(/=/g, ' 은 ');
     const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = .9;
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    const v = speechSynthesis.getVoices().find(x => /^ko/i.test(x.lang)); if (v) u.voice = v;
+    window.__utt = u; // 사파리가 읽는 도중 지워 버리지 않게 붙잡아 둔다
+    const ss = speechSynthesis; ss.resume();
+    if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(() => ss.speak(u), 120); } else ss.speak(u);
   } catch (e) {}
 }
 function bindPlay(p) {
