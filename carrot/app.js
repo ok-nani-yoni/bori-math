@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
-const APP_VER = '12.18-함께움직임2';
+const APP_VER = '12.18-함께움직임3';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -35,7 +35,7 @@ if (typeof S.items.equip === 'string') { const old = S.items.equip; S.items.equi
 // 12/17: 부위별로 하나씩 입던 꾸미기 → 콩이·마당 위에 자유롭게 붙이는 스티커로 (한 번만 옮긴다)
 stkMigrate();
 // 12/18: 스티커가 캐릭터와 함께 움직이도록 붙은 곳(anchor)을 화면 자리로 한 번 다시 정한다
-if (!S.stkAnchorFix) { (S.items.stickers || []).forEach(k => { k.anchor = ''; }); S.stkAnchorFix = 1; save(); }
+if (!S.stkAnchorFix2) { (S.items.stickers || []).forEach(k => { k.anchor = ''; }); S.stkAnchorFix2 = 1; save(); }
 if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
 // 12/17: 학년 기록 (처음엔 2026학년도 1학년, 어른용 화면에서 바꿀 수 있음)
 if (!S.grade) { S.grade = { g: 1, sy: 2026 }; save(); }
@@ -670,7 +670,7 @@ function stkPlace(id) {
     const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50];
     let h = 0; for (const c of id) h += c.charCodeAt(0);
     const k = { id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0 };
-    k.anchor = stkAnchorAt(k.x, k.y) || stkAnchorBySlot(id);
+    k.anchor = stkAnchorFor(id, k.x, k.y);
     stkList().push(k);
   }
   stkSel = id; save();
@@ -732,12 +732,19 @@ function stkSyncAnim() {
   });
 }
 // 스티커 한 개의 DOM(문자열). 전체를 다시 그리지 않고 이 조각만 붙였다 뗀다.
+// 붙은 곳 정하기: 배경 소품(bg 부위)은 배경에 고정, 나머지는 실제로 그려진 캐릭터 자리로 정한다
+function stkAnchorFor(id, x, y) {
+  if (stkAnchorBySlot(id) === 'bg') return 'bg';
+  const a = stkAnchorAt(x, y);
+  return a || stkAnchorBySlot(id);
+}
 // 화면에 그려진 캐릭터 자리를 보고, 아직 정해지지 않은 스티커의 붙은 곳을 한 번 정해 둔다
 function stkFixAnchors() {
   let changed = false;
   stkList().forEach(k => {
     if (k.anchor) return;
-    const a = stkAnchorAt(k.x, k.y); if (!a) return;
+    if (!stkCharZone('.capy') && !stkCharZone('.axo')) return;
+    const a = stkAnchorFor(k.id, k.x, k.y); if (!a) return;
     k.anchor = a; changed = true;
     const el = stkEl(k.id); if (el) el.dataset.anchor = a;
   });
@@ -826,7 +833,7 @@ function stkBindEl(el, board) {
     if (!stkDrag) return;
     const id = stkDrag.id; stkDrag = null; el.classList.remove('grab');
     // 옮긴 자리에 따라 어느 캐릭터를 따라 움직일지 다시 정한다
-    const k = stkOf(id); if (k) { const an = stkAnchorAt(k.x, k.y); if (an) { k.anchor = an; el.dataset.anchor = an; } }
+    const k = stkOf(id); if (k) { const an = stkAnchorFor(id, k.x, k.y); if (an) { k.anchor = an; el.dataset.anchor = an; } }
     save(); stkSyncAnim();
   };
   el.addEventListener('pointerup', end);
