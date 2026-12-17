@@ -111,7 +111,7 @@
     return '<svg class="stkpic" viewBox="' + itemBox(id).map(n => Math.round(n * 10) / 10).join(' ') + '" aria-hidden="true">' + d.inner + '</svg>';
   }
   // 스티커를 처음 붙일 자리(화면 %)와 크기(화면 너비 %)
-  const STK_POS = { head: [50, 30], face: [50, 43], neck: [50, 56], back: [50, 52], hand: [33, 62], bg: [50, 50], axo: [70, 72] };
+  const STK_POS = { head: [39, 43], face: [39, 53], neck: [39, 62], back: [39, 58], hand: [30, 70], bg: [50, 55], axo: [64, 82] };
   const STK_W = { head: 26, face: 28, neck: 26, back: 30, hand: 20, bg: 30, axo: 20 };
 
   // ---------- 새 그림(PNG) ----------

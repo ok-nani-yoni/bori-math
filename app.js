@@ -644,7 +644,8 @@ function stkBoardHTML(extra) {
   return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map((k, i) => {
     const pic = A.item(k.id); if (!pic) return '';
     const on = stkEdit && stkSel === k.id;
-    return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg);z-index:' + (i + 1) + '">' + pic +
+    const nm = (A.SHOP.find(x => x.id === k.id) || {}).name || k.id;
+    return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" role="img" aria-label="' + esc(nm) + ' 스티커" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg);z-index:' + (i + 1) + '">' + pic +
       (on ? '<button class="stkx" data-unstick="' + esc(k.id) + '" aria-label="떼기">✕</button>' : '') + '</div>';
   }).join('') + (extra || '') + '</div>';
 }
