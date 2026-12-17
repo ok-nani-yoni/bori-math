@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-배경음악';
+const APP_VER = '12.17-새 캐릭터';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -770,24 +770,27 @@ function checkChart() {
 }
 function pinGate() {
   const setting = !S.pin; let v = '';
-  const draw = () => {
-    $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">어른용 화면</h2>' + bgmBtn() + '</div><div class="pad center">' +
-      '<p>' + (setting ? '처음이에요. 어른용 화면을 잠글 숫자 4개를 정해 주세요.' : '어른 비밀번호 숫자 4개를 눌러 주세요.') + '</p>' +
-      '<div class="pin">' + [0, 1, 2, 3].map(i => '<span>' + (v[i] ? '●' : '') + '</span>').join('') + '</div><p class="muted" id="pm"></p></div>' +
-      '<div class="keys" style="margin-top:auto">' + [7, 8, 9, 'del', 4, 5, 6, 'c', 1, 2, 3, '', '', 0, '', ''].map(k => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + (k === 'del' ? '⌫' : k === 'c' ? '취소' : k) + '</button>').join('') + '</div>';
-    document.getElementById('back').onclick = () => go('home');
-    document.querySelectorAll('.keys button').forEach(b => b.onclick = () => {
-      const k = b.dataset.k;
-      if (k === 'del') v = v.slice(0, -1); else if (k === 'c') return go('home'); else if (v.length < 4) v += k;
-      if (v.length === 4) {
-        if (setting) { S.pin = v; save(); parentOpen = true; return parent(); }
-        if (v === S.pin) { parentOpen = true; return parent(); }
-        v = ''; draw(); document.getElementById('pm').textContent = '숫자가 달라요. 잊었다면 기기의 사이트 데이터를 지워야 해요(기록도 지워져요).'; return;
-      }
-      draw();
-    });
-  };
-  draw();
+  // 처음에 한 번만 그린다. 숫자를 누를 때는 점과 안내 문구만 바꿔 화면이 깜빡이지 않게 한다.
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">어른용 화면</h2>' + bgmBtn() + '</div><div class="pad center">' +
+    '<p>' + (setting ? '처음이에요. 어른용 화면을 잠글 숫자 4개를 정해 주세요.' : '어른 비밀번호 숫자 4개를 눌러 주세요.') + '</p>' +
+    '<div class="pin">' + [0, 1, 2, 3].map(() => '<span></span>').join('') + '</div><p class="muted" id="pm"></p></div>' +
+    '<div class="keys" style="margin-top:auto">' + [7, 8, 9, 'del', 4, 5, 6, 'c', 1, 2, 3, '', '', 0, '', ''].map(k => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + (k === 'del' ? '⌫' : k === 'c' ? '취소' : k) + '</button>').join('') + '</div>';
+  const dots = Array.prototype.slice.call($app.querySelectorAll('.pin span'));
+  const pm = document.getElementById('pm');
+  const updateDots = () => dots.forEach((s, i) => { s.textContent = v[i] ? '●' : ''; });
+  document.getElementById('back').onclick = () => go('home');
+  $app.querySelectorAll('.keys button').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if (k === 'c') return go('home');
+    pm.textContent = '';
+    if (k === 'del') v = v.slice(0, -1); else if (v.length < 4) v += k;
+    if (v.length === 4) {
+      if (setting) { S.pin = v; save(); parentOpen = true; return parent(); }
+      if (v === S.pin) { parentOpen = true; return parent(); }
+      v = ''; updateDots(); pm.textContent = '숫자가 달라요. 잊었다면 기기의 사이트 데이터를 지워야 해요(기록도 지워져요).'; return;
+    }
+    updateDots();
+  });
 }
 
 // ---------- 시작 ----------

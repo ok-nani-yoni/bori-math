@@ -9,7 +9,7 @@
   const heart = (x, y, s, fill) => '<path d="M' + x + ' ' + (y + s * .9) + ' C' + (x - s * 1.4) + ' ' + (y - s * .1) + ' ' + (x - s * .7) + ' ' + (y - s) + ' ' + x + ' ' + (y - s * .35) + ' C' + (x + s * .7) + ' ' + (y - s) + ' ' + (x + s * 1.4) + ' ' + (y - s * .1) + ' ' + x + ' ' + (y + s * .9) + 'z" fill="' + fill + '"/>';
   const bananaPath = (tx, ty, sc, rot) => '<g transform="translate(' + tx + ' ' + ty + ') rotate(' + (rot || 0) + ') scale(' + sc + ')"><path d="M8 10 q-2 18 12 24 q10 4 16 -2 q-14 0 -20 -10 q-4 -6 -3 -13z" fill="#ffd23f" stroke="#d9a400" stroke-width="2" stroke-linejoin="round"/><path d="M8 10 l-1 -5 l4 0 l0 5z" fill="#6b4224"/></g>';
 
-  // 부위: head 머리, face 얼굴, neck 목, back 등(behind=몸 뒤), hand 손에 들기, bg 온천 꾸미기
+  // 부위: head 머리, face 얼굴, neck 목, back 등(날개·망토처럼 몸 양옆으로 보이는 소품), hand 손에 들기, bg 온천 꾸미기
   const W = {
     // ---------- 머리 ----------
     leaf: '<path d="M60 30 q-4 -20 14 -26 q4 18 -14 26z" fill="#5cbf6a"/><path d="M60 30 q6 -10 12 -22" stroke="#3a8c46" stroke-width="2" fill="none"/>',
@@ -29,43 +29,41 @@
     crown: '<path d="M44 40 l4 -24 l11 13 l7 -17 l7 17 l11 -13 l4 24z" fill="#ffc83d" stroke="#d99a00" stroke-width="2" stroke-linejoin="round"/><circle cx="66" cy="31" r="3.5" fill="#e8483b"/><circle cx="52" cy="34" r="2.5" fill="#4aa8d8"/><circle cx="80" cy="34" r="2.5" fill="#5cbf6a"/>',
     gradcap: '<rect x="48" y="22" width="32" height="13" rx="3" fill="#333"/><path d="M32 20 L64 8 L96 20 L64 31z" fill="#444" stroke="#222" stroke-width="2" stroke-linejoin="round"/><path d="M64 19 L90 24 L90 38" stroke="#ffd23f" stroke-width="2.5" fill="none"/><circle cx="90" cy="39" r="3" fill="#ffd23f"/>',
     // ---------- 얼굴 ----------
-    starCheek: star(80, 80, 7, '#ffd23f') + star(92, 70, 4, '#ff8fb1'),
-    glasses: '<circle cx="67" cy="60" r="9" fill="#fff4" stroke="#333" stroke-width="3"/><circle cx="46" cy="60" r="9" fill="#fff4" stroke="#333" stroke-width="3"/><path d="M55 60 h3 M76 58 l14 -4" stroke="#333" stroke-width="3" stroke-linecap="round"/>',
-    mustache: '<path d="M36 79 q-8 -6 -16 0 q-4 4 -9 1 q4 8 14 4 q7 -2 11 -5 q4 3 11 5 q10 4 14 -4 q-5 3 -9 -1 q-8 -6 -16 0z" fill="#3b2414"/>',
-    sunglasses: '<path d="M37 55 h18 v6 q0 9 -9 9 q-9 0 -9 -9z M58 55 h18 v6 q0 9 -9 9 q-9 0 -9 -9z" fill="#222" stroke="#111" stroke-width="2"/><path d="M55 57 h3 M76 56 l14 -4" stroke="#111" stroke-width="3" stroke-linecap="round"/><path d="M41 58 l4 0 M62 58 l4 0" stroke="#fff8" stroke-width="2.5" stroke-linecap="round"/>',
-    heartglasses: heart(46, 60, 9, '#ff4d7a') + heart(67, 60, 9, '#ff4d7a') + '<path d="M55 58 h3 M76 57 l14 -4" stroke="#c81e52" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="57" r="2" fill="#fff9"/><circle cx="64" cy="57" r="2" fill="#fff9"/>',
-    mask: '<path d="M32 54 q24 -10 54 0 l1 13 q-27 -7 -56 0z" fill="#3a6cf4" stroke="#2a52c0" stroke-width="2"/><path d="M86 56 l14 -6 M86 62 l14 2" stroke="#3a6cf4" stroke-width="4" stroke-linecap="round"/><ellipse cx="67" cy="60" rx="6" ry="5" fill="#fff"/><circle cx="67" cy="60" r="3.4" fill="#3b2414"/><ellipse cx="46" cy="60" rx="6" ry="5" fill="#fff"/>',
+    starCheek: star(36, 108, 9, '#ffd23f') + star(50, 122, 5, '#ff8fb1') + star(164, 108, 9, '#ffd23f') + star(150, 122, 5, '#ff8fb1'),
+    glasses: '<circle cx="52" cy="82" r="15" fill="#ffffff44" stroke="#333" stroke-width="3"/><circle cx="148" cy="82" r="15" fill="#ffffff44" stroke="#333" stroke-width="3"/><path d="M67 78 Q100 62 133 78" stroke="#333" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M37 79 L21 64 M163 79 L179 64" stroke="#333" stroke-width="3" stroke-linecap="round"/>',
+    mustache: '<path d="M100 101 C92 91 78 89 68 95 C60 100 52 101 45 98 C47 110 60 116 72 111 C82 107 92 105 100 110 C108 105 118 107 128 111 C140 116 153 110 155 98 C148 101 140 100 132 95 C122 89 108 91 100 101 Z" fill="#3b2414"/>',
+    sunglasses: '<rect x="35" y="67" width="33" height="30" rx="7" fill="#222" stroke="#111" stroke-width="2"/><rect x="132" y="67" width="33" height="30" rx="7" fill="#222" stroke="#111" stroke-width="2"/><path d="M68 74 Q100 62 132 74" stroke="#111" stroke-width="3" fill="none"/><path d="M40 72 q5 -3 11 -3 M137 72 q5 -3 11 -3" stroke="#fff8" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M35 73 L20 58 M165 73 L180 58" stroke="#111" stroke-width="3" stroke-linecap="round"/>',
+    heartglasses: heart(52, 84, 14, '#ff4d7a') + heart(148, 84, 14, '#ff4d7a') + '<path d="M65 77 Q100 64 135 77" stroke="#c81e52" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M38 78 L22 63 M162 78 L178 63" stroke="#c81e52" stroke-width="3" stroke-linecap="round"/><circle cx="47" cy="80" r="3" fill="#fff9"/><circle cx="143" cy="80" r="3" fill="#fff9"/>',
+    mask: '<path d="M16 68 Q100 42 184 68 L186 94 Q100 72 14 94 Z" fill="#3a6cf4" stroke="#2a52c0" stroke-width="2"/><ellipse cx="52" cy="80" rx="12" ry="9" fill="#fff"/><circle cx="52" cy="80" r="5.5" fill="#3b2414"/><ellipse cx="148" cy="80" rx="12" ry="9" fill="#fff"/><circle cx="148" cy="80" r="5.5" fill="#3b2414"/><path d="M184 76 l16 -10 M16 76 l-16 -10" stroke="#3a6cf4" stroke-width="5" stroke-linecap="round"/>',
     // ---------- 목 ----------
-    bowtie: '<path d="M93 104 l-14 -9 l0 18z" fill="#e8483b"/><path d="M93 104 l14 -9 l0 18z" fill="#e8483b"/><circle cx="93" cy="104" r="4.5" fill="#b8281e"/>',
-    bell: '<path d="M70 96 q24 16 52 6" stroke="#e8483b" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="96" cy="111" r="7" fill="#ffd23f" stroke="#d9a400" stroke-width="2"/><path d="M92 113 h8" stroke="#a07000" stroke-width="2"/>',
-    scarf: '<path d="M78 92 q22 14 48 4 l2 12 q-28 12 -52 -4z" fill="#e8483b"/><path d="M104 102 l6 26 l10 -3 l-5 -24z" fill="#c9362b"/><path d="M84 99 q20 10 40 2" stroke="#fff6" stroke-width="2" fill="none"/>',
-    necklace: (() => { let s = ''; for (let i = 0; i <= 8; i++) { const t = i / 8, x = 74 + t * 44, y = 98 + Math.sin(t * Math.PI) * 12; s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4" fill="#fffaf0" stroke="#d8cbb8" stroke-width="1.2"/>'; } return s; })(),
-    medal: '<path d="M86 94 l10 20 l10 -20" stroke="#4aa8d8" stroke-width="6" fill="none"/><circle cx="96" cy="120" r="10" fill="#ffc83d" stroke="#d99a00" stroke-width="2"/>' + star(96, 120, 5.5, '#fff3a0'),
+    bowtie: '<path d="M100 156 l-22 -14 l0 28z" fill="#e8483b"/><path d="M100 156 l22 -14 l0 28z" fill="#e8483b"/><circle cx="100" cy="156" r="6.5" fill="#b8281e"/>',
+    bell: '<path d="M44 146 q56 26 112 -4" stroke="#e8483b" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="100" cy="168" r="10" fill="#ffd23f" stroke="#d9a400" stroke-width="2"/><path d="M94 171 h12" stroke="#a07000" stroke-width="2.2"/><circle cx="96" cy="164" r="2.4" fill="#fff8"/>',
+    scarf: '<path d="M42 140 q58 30 116 0 q2 10 2 17 q-60 28 -120 -2z" fill="#e8483b"/><path d="M134 158 l9 42 l17 -5 l-8 -40z" fill="#c9362b"/><path d="M50 152 q50 22 100 0" stroke="#fff5" stroke-width="2.5" fill="none"/>',
+    necklace: (() => { let s = ''; for (let i = 0; i <= 10; i++) { const t = i / 10, x = 48 + t * 104, y = 146 + Math.sin(t * Math.PI) * 26; s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5" fill="#fffaf0" stroke="#d8cbb8" stroke-width="1.3"/>'; } return s; })(),
+    medal: '<path d="M84 148 l16 30 l16 -30" stroke="#4aa8d8" stroke-width="8" fill="none"/><circle cx="100" cy="190" r="13" fill="#ffc83d" stroke="#d99a00" stroke-width="2"/>' + star(100, 190, 7, '#fff3a0'),
     // ---------- 등 (몸 뒤 또는 등 위) ----------
-    backpack: '<rect x="118" y="52" width="42" height="38" rx="10" fill="#ff8a3d" stroke="#d96a1f" stroke-width="2"/><path d="M118 66 h42" stroke="#d96a1f" stroke-width="2"/><rect x="132" y="72" width="14" height="10" rx="3" fill="#ffd23f"/><path d="M118 60 q-14 14 -10 34" stroke="#d96a1f" stroke-width="5" fill="none" stroke-linecap="round"/>',
-    cape: '<path d="M94 64 q60 -16 98 12 l4 56 q-26 8 -46 -6 q-30 4 -50 -10z" fill="#e8483b" stroke="#b8281e" stroke-width="2"/>',
-    wings: '<g opacity=".95"><ellipse cx="120" cy="34" rx="17" ry="26" fill="#8fd3ff" stroke="#4aa8d8" stroke-width="2" transform="rotate(-25 120 34)"/><ellipse cx="148" cy="32" rx="17" ry="26" fill="#ff8fb1" stroke="#e8609a" stroke-width="2" transform="rotate(20 148 32)"/><circle cx="116" cy="26" r="5" fill="#fff8"/><circle cx="152" cy="24" r="5" fill="#fff8"/><circle cx="124" cy="42" r="3" fill="#ffd23f"/><circle cx="145" cy="40" r="3" fill="#ffd23f"/></g>',
-    angel: '<path d="M126 60 q-30 -30 -12 -54 q8 10 18 14 q-4 8 6 12 q-2 8 8 10 q-2 10 -20 18z" fill="#fff" stroke="#cfdbe6" stroke-width="2"/><path d="M146 58 q10 -34 40 -44 q0 12 -6 20 q8 2 4 12 q6 4 -2 12 q-10 10 -36 0z" fill="#fff" stroke="#cfdbe6" stroke-width="2"/>',
-    rainbowCape: '<path d="M94 64 q60 -16 98 12 l4 56 q-26 8 -46 -6 q-30 4 -50 -10z" fill="#ff5c5c"/><path d="M98 72 q56 -14 92 10 l2 14 q-46 -20 -92 -10z" fill="#ffb03b"/><path d="M98 86 q54 -10 94 12 l1 14 q-48 -18 -95 -12z" fill="#ffe14d"/><path d="M98 100 q52 -6 96 14 l1 14 q-50 -14 -97 -14z" fill="#6cc46c"/><path d="M102 114 q50 -2 92 16 q-26 8 -44 -6 q-24 2 -48 -10z" fill="#5aa9ff"/>',
+    backpack: '<path d="M66 150 q34 26 34 74" stroke="#d96a1f" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="146" y="150" width="52" height="58" rx="14" fill="#ff8a3d" stroke="#d96a1f" stroke-width="2"/><path d="M146 170 h52" stroke="#d96a1f" stroke-width="2"/><rect x="162" y="178" width="18" height="13" rx="3" fill="#ffd23f"/>',
+    cape: '<path d="M58 146 q-42 18 -50 68 q-5 44 8 74 q24 6 38 -8 q-16 -70 12 -134z" fill="#e8483b" stroke="#b8281e" stroke-width="2"/><path d="M142 146 q42 18 50 68 q5 44 -8 74 q-24 6 -38 -8 q16 -70 -12 -134z" fill="#e8483b" stroke="#b8281e" stroke-width="2"/><path d="M54 152 q46 20 92 0 l3 13 q-49 21 -98 0z" fill="#c9362b"/>',
+    wings: '<g opacity=".96"><ellipse cx="24" cy="124" rx="26" ry="30" fill="#8fd3ff" stroke="#4aa8d8" stroke-width="2" transform="rotate(-20 24 124)"/><ellipse cx="32" cy="180" rx="19" ry="23" fill="#bfe9ff" stroke="#4aa8d8" stroke-width="2" transform="rotate(12 32 180)"/><ellipse cx="176" cy="124" rx="26" ry="30" fill="#ff8fb1" stroke="#e8609a" stroke-width="2" transform="rotate(20 176 124)"/><ellipse cx="168" cy="180" rx="19" ry="23" fill="#ffc2d4" stroke="#e8609a" stroke-width="2" transform="rotate(-12 168 180)"/><ellipse cx="20" cy="116" rx="7" ry="9" fill="#fff6" transform="rotate(-20 20 116)"/><ellipse cx="180" cy="116" rx="7" ry="9" fill="#fff6" transform="rotate(20 180 116)"/></g>',
+    angel: '<path d="M58 148 q-44 -14 -52 -52 q14 8 22 4 q-4 -14 4 -20 q6 12 14 12 q-4 12 6 14 q2 12 -2 18z" fill="#fff" stroke="#cfdbe6" stroke-width="2"/><path d="M142 148 q44 -14 52 -52 q-14 8 -22 4 q4 -14 -4 -20 q-6 12 -14 12 q4 12 -6 14 q-2 12 2 18z" fill="#fff" stroke="#cfdbe6" stroke-width="2"/>',
+    rainbowCape: '<path d="M58 146 q-42 18 -50 68 q-5 44 8 74 q24 6 38 -8 q-16 -70 12 -134z" fill="#ff5c5c"/><path d="M62 152 q-32 20 -38 62 q-4 40 7 68 q10 2 17 -4 q-14 -66 14 -126z" fill="#ffb03b"/><path d="M66 160 q-24 20 -29 54 q-3 34 5 58 q7 2 11 -2 q-12 -58 13 -110z" fill="#ffe14d"/><path d="M142 146 q42 18 50 68 q5 44 -8 74 q-24 6 -38 -8 q16 -70 -12 -134z" fill="#6cc46c"/><path d="M138 152 q32 20 38 62 q4 40 -7 68 q-10 2 -17 -4 q14 -66 -14 -126z" fill="#5aa9ff"/><path d="M134 160 q24 20 29 54 q3 34 -5 58 q-7 2 -11 -2 q12 -58 -13 -110z" fill="#9b7bff"/>',
     // ---------- 손에 들기 ----------
     pencil: '<g transform="rotate(-35 34 126)"><rect x="28" y="104" width="12" height="40" rx="2" fill="#ffd23f" stroke="#d9a400" stroke-width="2"/><rect x="28" y="98" width="12" height="9" rx="2" fill="#ff8fb1"/><path d="M28 144 l6 12 l6 -12z" fill="#f4d3a1"/><path d="M32.5 152 l1.5 4 l1.5 -4z" fill="#333"/></g>',
-    balloon: '<path d="M104 118 q30 -30 60 -82" stroke="#888" stroke-width="1.5" fill="none"/><ellipse cx="168" cy="22" rx="14" ry="17" fill="#ff5c8a"/><ellipse cx="163" cy="16" rx="4" ry="6" fill="#fff6"/><path d="M165 38 l3 4 l3 -4z" fill="#ff5c8a"/>',
+    balloon: '<path d="M100 124 Q134 96 152 -8" stroke="#888" stroke-width="1.6" fill="none"/><ellipse cx="152" cy="-22" rx="14" ry="17" fill="#ff5c8a"/><ellipse cx="147" cy="-28" rx="4.5" ry="6.5" fill="#fff6"/><path d="M149 -6 l3 5 l3 -5z" fill="#ff5c8a"/>',
     iceCream: '<path d="M30 112 L40 142 L50 112z" fill="#e0a96d" stroke="#b9824a" stroke-width="2" stroke-linejoin="round"/><circle cx="40" cy="108" r="10" fill="#ffb3c7"/><circle cx="40" cy="96" r="8" fill="#8fd3ff"/><circle cx="43" cy="88" r="3" fill="#e8483b"/>',
     wand: '<path d="M34 146 L16 108" stroke="#7b5cd6" stroke-width="5" stroke-linecap="round"/>' + star(14, 102, 10, '#ffd23f') + '<circle cx="28" cy="96" r="2" fill="#fff"/><circle cx="6" cy="116" r="2" fill="#fff"/>',
     bananaBunch: bananaPath(6, 108, 1.1, -10) + bananaPath(16, 106, 1.1, 5) + bananaPath(26, 110, 1.05, 20)
   };
-  const BACK_BEHIND = { cape: 1, wings: 1, angel: 1, rainbowCape: 1, balloon: 0 };
-
   // ---------- 몽글이(우파루파) 꾸미기 ----------
   const AXO_W = {
-    starPin: star(79, 26, 8, '#ffd23f') + star(89, 34, 4.5, '#ff8fb1') + '<circle cx="70" cy="22" r="1.8" fill="#fff"/>',
-    shellPin: '<g transform="translate(31 7) rotate(-12 12 14)"><path d="M0 20 Q-1 5 5 3 Q8 -2 12 5 Q16 -2 19 3 Q25 5 24 20 Q12 25 0 20 Z" fill="#ffe0ec" stroke="#e8609a" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 21 V8 M6 20 Q7 13 9.5 9 M18 20 Q17 13 14.5 9" stroke="#f08fb4" stroke-width="1.3" fill="none" stroke-linecap="round"/><circle cx="12" cy="21" r="2.6" fill="#fff" stroke="#e8609a" stroke-width="1.1"/></g>',
-    axoGlasses: '<circle cx="50" cy="46" r="9" fill="#ffffff55" stroke="#2f4a7a" stroke-width="2.6"/><circle cx="74" cy="46" r="9" fill="#ffffff55" stroke="#2f4a7a" stroke-width="2.6"/><path d="M59 45 Q62 41 65 45" stroke="#2f4a7a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M83 44 L92 40" stroke="#2f4a7a" stroke-width="2.4" stroke-linecap="round"/><path d="M45 43 q2 -4 6 -4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".9"/><path d="M69 43 q2 -4 6 -4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".9"/>',
-    coralRibbon: '<path d="M48 24 L33 13 L33 35 Z" fill="#ff7f6e" stroke="#e35b4d" stroke-width="1.6" stroke-linejoin="round"/><path d="M48 24 L63 13 L63 35 Z" fill="#ff7f6e" stroke="#e35b4d" stroke-width="1.6" stroke-linejoin="round"/><path d="M44 27 L37 41 L44 39 Z" fill="#e35b4d"/><path d="M52 27 L59 41 L52 39 Z" fill="#e35b4d"/><circle cx="48" cy="24" r="5" fill="#e35b4d" stroke="#c94a3c" stroke-width="1.4"/>',
-    tube: '<ellipse cx="72" cy="88" rx="29" ry="10" fill="none" stroke="#ff8a5c" stroke-width="9"/><ellipse cx="72" cy="88" rx="29" ry="10" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="7 12" stroke-dashoffset="4"/><path d="M49 83 Q51 79 56 77" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".85"/>',
-    dewCrown: '<path d="M44 30 L47 15 L56 24 L62 10 L68 24 L77 15 L80 30 Q62 35 44 30 Z" fill="#bfe9ff" stroke="#4aa8d8" stroke-width="1.8" stroke-linejoin="round"/><path d="M62 3 Q68 11 62 15 Q56 11 62 3 Z" fill="#4aa8d8"/><circle cx="47" cy="13.5" r="2.4" fill="#4aa8d8"/><circle cx="77" cy="13.5" r="2.4" fill="#4aa8d8"/><circle cx="52" cy="30" r="2.1" fill="#ff8fb1"/><circle cx="62" cy="31.5" r="2.5" fill="#ffd23f"/><circle cx="72" cy="30" r="2.1" fill="#ff8fb1"/>',
-    pearlScarf: '<path d="M40 68 Q60 84 86 66 L88 74 Q60 94 38 76 Z" fill="#c9b6ff"/><path d="M82 70 L95 82 L88 92 Z" fill="#b6a0ff"/>' + (() => { let s = ''; for (let i = 0; i <= 8; i++) { const t = i / 8, x = 43 + t * 44, y = 71 + Math.sin(t * Math.PI) * 13; s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="#fffaf0" stroke="#d8c8b8" stroke-width="1.1"/>'; } return s; })(),
-    rainbowFin: '<defs><linearGradient id="axoRbFin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".28" stop-color="#ffcf5c"/><stop offset=".52" stop-color="#8fe08a"/><stop offset=".76" stop-color="#7cc8ff"/><stop offset="1" stop-color="#c49bff"/></linearGradient></defs><path d="M84 70 C96 54 115 48 125 55 C128 63 124 73 117 79 C114 73 109 70 103 72 C96 73 90 76 84 78 Z" fill="url(#axoRbFin)" opacity=".95"/><path d="M88 67 C99 54 115 50 123 55" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5" stroke-linecap="round"/>' + star(112, 46, 4.2, '#fff6b0') + star(123, 48, 2.8, '#fff') + star(93, 56, 2.4, '#fff')
+    starPin: star(36, 10, 8, '#ffd23f') + star(46, 18, 4.5, '#ff8fb1') + '<circle cx="28" cy="14" r="1.8" fill="#fff"/>',
+    shellPin: '<g transform="translate(78 2) rotate(10 12 14)"><path d="M0 20 Q-1 5 5 3 Q8 -2 12 5 Q16 -2 19 3 Q25 5 24 20 Q12 25 0 20 Z" fill="#ffe0ec" stroke="#e8609a" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 21 V8 M6 20 Q7 13 9.5 9 M18 20 Q17 13 14.5 9" stroke="#f08fb4" stroke-width="1.3" fill="none" stroke-linecap="round"/><circle cx="12" cy="21" r="2.6" fill="#fff" stroke="#e8609a" stroke-width="1.1"/></g>',
+    axoGlasses: '<circle cx="46" cy="40" r="8.5" fill="#ffffff55" stroke="#2f4a7a" stroke-width="2.6"/><circle cx="86" cy="40" r="8.5" fill="#ffffff55" stroke="#2f4a7a" stroke-width="2.6"/><path d="M54 38 Q66 33 78 38" stroke="#2f4a7a" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M94 37 L108 32" stroke="#2f4a7a" stroke-width="2.4" stroke-linecap="round"/><path d="M41 36 q2 -4 6 -4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".9"/><path d="M81 36 q2 -4 6 -4" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".9"/>',
+    coralRibbon: '<path d="M66 22 L49 10 L49 34 Z" fill="#ff7f6e" stroke="#e35b4d" stroke-width="1.6" stroke-linejoin="round"/><path d="M66 22 L83 10 L83 34 Z" fill="#ff7f6e" stroke="#e35b4d" stroke-width="1.6" stroke-linejoin="round"/><path d="M62 25 L54 40 L62 38 Z" fill="#e35b4d"/><path d="M70 25 L78 40 L70 38 Z" fill="#e35b4d"/><circle cx="66" cy="22" r="5.5" fill="#e35b4d" stroke="#c94a3c" stroke-width="1.4"/>',
+    tube: '<ellipse cx="64" cy="100" rx="34" ry="11" fill="none" stroke="#ff8a5c" stroke-width="10"/><ellipse cx="64" cy="100" rx="34" ry="11" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="7 12" stroke-dashoffset="4"/><path d="M38 94 Q40 89 46 87" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".85"/>',
+    dewCrown: '<path d="M47 20 L50 5 L59 14 L65 1 L71 14 L80 5 L83 20 Q65 25 47 20 Z" fill="#bfe9ff" stroke="#4aa8d8" stroke-width="1.8" stroke-linejoin="round"/><path d="M65 -4 Q71 4 65 8 Q59 4 65 -4 Z" fill="#4aa8d8"/><circle cx="50" cy="4" r="2.4" fill="#4aa8d8"/><circle cx="80" cy="4" r="2.4" fill="#4aa8d8"/><circle cx="55" cy="20" r="2.1" fill="#ff8fb1"/><circle cx="65" cy="21.5" r="2.5" fill="#ffd23f"/><circle cx="75" cy="20" r="2.1" fill="#ff8fb1"/>',
+    pearlScarf: '<path d="M34 60 Q64 78 98 58 L100 67 Q64 88 32 68 Z" fill="#c9b6ff"/><path d="M94 62 L107 74 L100 84 Z" fill="#b6a0ff"/>' + (() => { let s = ''; for (let i = 0; i <= 8; i++) { const t = i / 8, x = 38 + t * 58, y = 64 + Math.sin(t * Math.PI) * 13; s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3" fill="#fffaf0" stroke="#d8c8b8" stroke-width="1.1"/>'; } return s; })(),
+    rainbowFin: '<defs><linearGradient id="axoRbFin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff8a8a"/><stop offset=".28" stop-color="#ffcf5c"/><stop offset=".52" stop-color="#8fe08a"/><stop offset=".76" stop-color="#7cc8ff"/><stop offset="1" stop-color="#c49bff"/></linearGradient></defs><path d="M96 96 C108 82 122 76 130 82 C132 90 128 98 121 102 C118 96 113 93 107 95 C101 96 98 99 94 102 Z" fill="url(#axoRbFin)" opacity=".95"/><path d="M99 92 C110 80 122 77 129 81" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5" stroke-linecap="round"/>' + star(118, 72, 4.2, '#fff6b0') + star(127, 74, 2.8, '#fff') + star(104, 84, 2.4, '#fff')
   };
 
   // ---------- 온천 꾸미기 (홈 화면 배경 소품) ----------
@@ -85,59 +83,46 @@
   }
   function props(wear) { return wear && wear.bg ? '<div class="props">' + prop(wear.bg) + '</div>' : ''; }
 
+  // ---------- 새 그림(PNG) ----------
+  const IMG = { bori: 'assets/bori-idle.png', boriHappy: 'assets/bori-happy.png', mongle: 'assets/mongle.png', banana: 'assets/banana.png' };
+  // 보리 그림은 200x284(좌표)이고, 모자·천사링이 머리 위로 올라갈 자리를 위쪽에 비워 둔다
+  const CAPY_VB = '0 -56 200 340';
+  // 머리·손 소품은 예전 좌표(200x160)로 그려져 있어 새 그림 좌표에 맞게 옮겨 준다
+  const SLOT_T = { head: 'translate(-2.4,-43) scale(1.6)', hand: 'translate(4,56) scale(1.2)' };
+  // 소품마다 새 머리 위치에 맞춰 조금씩 옮겨 준다(새 좌표 단위)
+  const W_NUDGE = { ribbon: [-26, 0], leaf: [0, 12], gradcap: [0, 9], chef: [0, 13], yuzu: [6, 0], halo: [3, 0], bananaHat: [20, 0] };
+
   function capy(opts) {
     opts = opts || {};
     let wear = opts.wear || {};
     if (typeof wear === 'string') wear = wear ? { head: wear } : {};
     if (opts.hat) wear = { head: opts.hat }; // 예전 방식
-    const g = slot => (wear[slot] && W[wear[slot]] ? '<g class="w-' + slot + '">' + W[wear[slot]] + '</g>' : '');
-    const behind = wear.back && BACK_BEHIND[wear.back] ? g('back') : '';
-    const onBack = wear.back && !BACK_BEHIND[wear.back] ? g('back') : '';
+    const g = slot => {
+      if (!(wear[slot] && W[wear[slot]])) return '';
+      const t = SLOT_T[slot], n = W_NUDGE[wear[slot]];
+      const inner = (t ? '<g transform="' + t + '">' + W[wear[slot]] + '</g>' : W[wear[slot]]);
+      return '<g class="w-' + slot + '">' + (n ? '<g transform="translate(' + n[0] + ',' + n[1] + ')">' + inner + '</g>' : inner) + '</g>';
+    };
     const happy = opts.mood === 'happy';
-    const eye = happy
-      ? '<path d="M62 60 q5 -6 10 0" stroke="#3b2414" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
-      : '<circle cx="67" cy="60" r="4.6" fill="#3b2414"/><circle cx="68.6" cy="58.4" r="1.6" fill="#fff"/>';
-    return '<svg viewBox="' + (opts.view || '0 0 200 160') + '" role="img" aria-label="카피바라 보리" class="capy">' +
-      '<ellipse cx="104" cy="150" rx="74" ry="8" fill="#0002"/>' + behind +
-      '<rect x="54" y="118" width="20" height="30" rx="9" fill="#8a5a33"/><rect x="138" y="118" width="20" height="30" rx="9" fill="#8a5a33"/>' +
-      '<ellipse cx="112" cy="100" rx="72" ry="46" fill="#b07a47"/>' +
-      '<rect x="78" y="122" width="20" height="28" rx="9" fill="#a06d3f"/><rect x="156" y="120" width="18" height="28" rx="9" fill="#a06d3f"/>' +
-      '<path d="M120 70 q30 -6 50 10" stroke="#9c6a3c" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>' + onBack +
-      '<ellipse cx="62" cy="70" rx="44" ry="36" fill="#bd8653"/>' +
-      '<rect x="12" y="56" width="58" height="44" rx="21" fill="#a8723f"/>' +
-      '<ellipse cx="28" cy="70" rx="5" ry="3.2" fill="#3b2414"/><ellipse cx="44" cy="70" rx="5" ry="3.2" fill="#3b2414"/>' +
-      '<path d="M28 88 q8 6 16 0" stroke="#3b2414" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
-      '<ellipse cx="86" cy="42" rx="9" ry="7" fill="#8a5a33"/><ellipse cx="86" cy="43" rx="4.5" ry="3.5" fill="#6b4224"/>' +
-      eye +
-      '<ellipse cx="78" cy="78" rx="8" ry="5" fill="#ff9aa2" opacity=".55"/>' +
-      g('neck') + g('face') + g('head') + g('hand') + '</svg>';
+    return '<svg viewBox="' + (opts.view || CAPY_VB) + '" role="img" aria-label="카피바라 보리" class="capy">' +
+      '<ellipse cx="100" cy="281" rx="64" ry="7" fill="#0002"/>' +
+      '<image href="' + (happy ? IMG.boriHappy : IMG.bori) + '" x="0" y="0" width="200" height="284"/>' +
+      g('back') + g('neck') + g('face') + g('head') + g('hand') + '</svg>';
   }
   function axo(opts) {
     opts = opts || {};
     let wear = opts.wear || {};
     if (typeof wear === 'string') wear = wear ? { axo: wear } : {};
-    const g = (x, y, r) => '<path d="M' + x + ' ' + y + ' l' + (r * 14) + ' -10" stroke="#e8609a" stroke-width="7" stroke-linecap="round"/>';
     const wearSvg = wear.axo && AXO_W[wear.axo] ? '<g class="w-axo">' + AXO_W[wear.axo] + '</g>' : '';
-    return '<svg viewBox="0 0 130 110" role="img" aria-label="우파루파 몽글이" class="axo">' +
-      // 꼬리: 몸 뒤에서 오른쪽으로 둥글게 말려 올라가고, 위쪽에 연한 지느러미가 붙는다
-      '<path d="M84 70 C96 54 115 48 125 55 C128 63 124 73 117 79 C114 73 109 70 103 72 C96 73 90 76 84 78 Z" fill="#ffcfe0"/>' +
-      '<path d="M90 74 C104 71 115 66 120 61 C124 57 127 63 124 70 C121 78 114 87 101 89 C96 90 92 88 89 86 Z" fill="#f7a8c4"/>' +
-      '<ellipse cx="72" cy="78" rx="30" ry="18" fill="#f7a8c4"/>' +
-      g(30, 30, -1) + g(28, 44, -1.2) + g(32, 58, -1) + g(94, 30, 1) + g(96, 44, 1.2) + g(92, 58, 1) +
-      '<ellipse cx="62" cy="48" rx="34" ry="28" fill="#fbbfd4"/>' +
-      '<circle cx="50" cy="46" r="4.4" fill="#3b2232"/><circle cx="74" cy="46" r="4.4" fill="#3b2232"/>' +
-      '<circle cx="51.4" cy="44.6" r="1.5" fill="#fff"/><circle cx="75.4" cy="44.6" r="1.5" fill="#fff"/>' +
-      '<path d="M54 58 q8 7 16 0" stroke="#3b2232" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
-      '<ellipse cx="42" cy="56" rx="5" ry="3" fill="#ff7aa8" opacity=".6"/><ellipse cx="82" cy="56" rx="5" ry="3" fill="#ff7aa8" opacity=".6"/>' +
-      '<ellipse cx="96" cy="88" rx="8" ry="5" fill="#f7a8c4"/>' +
-      (opts.cheer ? '<path d="M44 84 L30 68" stroke="#f7a8c4" stroke-width="7" stroke-linecap="round"/><circle cx="28" cy="64" r="6" fill="#ffd23f"/>' : '') +
-      '<ellipse cx="48" cy="92" rx="8" ry="5" fill="#f7a8c4"/>' + wearSvg + '</svg>';
+    return '<svg viewBox="0 0 130 125" role="img" aria-label="우파루파 몽글이" class="axo">' +
+      '<ellipse cx="64" cy="122" rx="30" ry="4" fill="#0002"/>' +
+      '<image href="' + IMG.mongle + '" x="0" y="0" width="130" height="125"/>' +
+      wearSvg + '</svg>';
   }
   function banana(size) {
     size = size || 22;
-    return '<svg viewBox="0 0 40 40" width="' + size + '" height="' + size + '" aria-hidden="true" class="ban">' +
-      '<path d="M8 10 q-2 18 12 24 q10 4 16 -2 q-14 0 -20 -10 q-4 -6 -3 -13z" fill="#ffd23f" stroke="#d9a400" stroke-width="2" stroke-linejoin="round"/>' +
-      '<path d="M8 10 l-1 -5 l4 0 l0 5z" fill="#6b4224"/></svg>';
+    return '<svg viewBox="0 0 72 90" width="' + size + '" height="' + Math.round(size * 90 / 72) + '" aria-hidden="true" class="ban">' +
+      '<image href="' + IMG.banana + '" x="0" y="0" width="72" height="90"/></svg>';
   }
   // 가격: 하루 약 15바나나. 싼 것은 바로, 비싼 것은 몇 주 모아야 살 수 있게.
   // need: 바나나 말고 조건으로 여는 특별 아이템 (streak=가장 긴 연속 학습일, mastered=익힌 단계 수)
@@ -198,6 +183,6 @@
     { id: 'rainbowCape', slot: 'back', name: '무지개 망토', price: 0, need: { streak: 14 }, hint: '14일 연속 공부하면 받아요' }
   ];
   function rarity(it) { return it.need ? ['special', '특별'] : it.price >= 140 ? ['legend', '전설'] : it.price >= 50 ? ['rare', '희귀'] : ['common', '보통']; }
-  const VIEW = { head: '4 -2 130 104', face: '2 30 110 88', neck: '40 50 130 104' };
+  const VIEW = { head: '0 -56 200 190', face: '0 36 200 140', neck: '16 96 168 150', back: '0 55 200 245', hand: '0 150 200 200' };
   root.Art = { VIEW, capy, axo, banana, prop, props, SHOP, SLOTS, rarity };
 })(this);
