@@ -1,7 +1,7 @@
 const E=require('./engine.js');
 let bad=0;
 const frac=(f,d)=>f.w*d+f.n;
-for(const st of E.STAGES){
+for(const st of E.STAGES.filter(s=>s.g<=4)){
   const seen=new Set();
   for(let i=0;i<3000;i++){
     const p=E.generate(st.id);

@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-꾸미기';
+const APP_VER = '12.17-학년';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -33,6 +33,9 @@ if (!S.perDay10) { S.settings.perDay = 10; S.perDay10 = true; save(); }
 // 12/17: 꾸미기를 부위별로 여러 개 입을 수 있게 (예전 기록 옮기기)
 if (typeof S.items.equip === 'string') { const old = S.items.equip; S.items.equip = {}; if (old) S.items.equip[old === 'scarf' ? 'neck' : 'head'] = old; save(); }
 if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
+// 12/17: 학년 기록 (처음엔 2026학년도 4학년, 어른용 화면에서 바꿀 수 있음)
+if (!S.grade) { S.grade = { g: 4, sy: 2026 }; save(); }
+if (!S.lastGrade) { S.lastGrade = Math.max(1, Math.min(6, S.grade.g + (new Date().getMonth() >= 2 ? new Date().getFullYear() : new Date().getFullYear() - 1) - S.grade.sy)); save(); }
 function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: false, via: '', at: '' }); }
 
@@ -83,8 +86,16 @@ const sTap = () => tone([[520, .05]]);
 const sYay = () => tone([[523, .12], [659, .12], [784, .12], [1046, .3]]);
 
 // ---------- 진도 ----------
+// ---------- 학년 (3월마다 한 학년씩 저절로 올라감) ----------
+function schoolYear(d) { d = d || new Date(); return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; } // 3월에 새 학년
+function semester(d) { d = d || new Date(); const m = d.getMonth() + 1; return m >= 3 && m <= 8 ? 1 : 2; }
+function curGrade() { const g = S.grade || { g: 4, sy: 2026 }; return Math.max(1, Math.min(6, g.g + schoolYear() - g.sy)); }
+function inRange(s) { return s.g <= curGrade(); } // 지금 학년까지 배우는 단계
+function expectedNow(s) { const g = curGrade(); return s.g < g || (s.g === g && s.sem <= semester()); } // 학교 진도로 지금쯤 배웠을 단계
+function schoolNow(s) { return s.g === curGrade() && s.sem === semester(); }
 function focusStage() {
-  for (const s of E.STAGES) if (!st(s.id).mastered) return s.id;
+  for (const s of E.STAGES) if (inRange(s) && !st(s.id).mastered) return s.id;
+  for (const s of E.STAGES) if (!st(s.id).mastered) return s.id; // 학년 단계를 다 익히면 다음 학년 미리 하기
   return E.STAGES[E.STAGES.length - 1].id;
 }
 function unlocked(id) { // 익힌 단계 + 지금 단계
@@ -180,6 +191,8 @@ function onboard(step) {
 function home() {
   if (!S.name) return onboard(1);
   if (!S.diagDone) return onboard(2);
+  const cg = curGrade();
+  if (cg > (S.lastGrade || cg)) { S.gradeUp = cg; S.bananas += 30; S.lastGrade = cg; save(); }
   const f = E.STAGE[focusStage()], done = dailyDone(), wk = weeklyDue();
   const msg = done ? '오늘 몫 끝! 바나나 냠냠. 더 하고 싶으면 지도에서 골라 봐.' :
     wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
@@ -188,6 +201,7 @@ function home() {
     '<div class="bubble">' + esc(msg) + '</div>' +
     A.props(S.items.equip) + '<div class="chars"><span class="pop">' + A.capy({ wear: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div></div>' +
     '<div class="menu">' +
+    (S.gradeUp ? '<button class="goal" id="gup" style="background:light-dark(#e9fbf5,#1f5c57)">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 바나나 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
     '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게' + (shopNew() ? ' <span class="dot">N</span>' : '') + '</button></div>' +
@@ -198,17 +212,19 @@ function home() {
   document.getElementById('map').onclick = () => go('map');
   document.getElementById('shop').onclick = () => go('shop');
   const gb = document.getElementById('goal'); if (gb) gb.onclick = () => go('shop');
+  const gu = document.getElementById('gup'); if (gu) { setTimeout(() => confetti(20), 400); gu.onclick = () => { S.gradeUp = 0; save(); home(); }; }
   document.getElementById('parent').onclick = () => go('parent');
 }
 
 // ---------- 진단 ----------
 function startDiag() {
-  session = { type: 'diag', idx: 0, si: 0, asked: 0, ok: 0, fails: 0, start: Date.now(), results: [], byStage: {}, n: E.STAGES.length * 2 };
-  session.p = E.generate(E.STAGES[0].id);
+  const DS = E.STAGES.filter(inRange).map(x => x.id);
+  session = { type: 'diag', ds: DS, idx: 0, si: 0, asked: 0, ok: 0, fails: 0, start: Date.now(), results: [], byStage: {}, n: DS.length * 2 };
+  session.p = E.generate(DS[0]);
   go('play');
 }
 function diagNext(correct) {
-  const s = session, sid = E.STAGES[s.si].id;
+  const s = session, sid = s.ds[s.si];
   s.asked++; if (correct) s.ok++;
   // 짧은 진단: 한 문제 맞히면 통과, 틀리면 한 번 더 기회
   const decided = correct || s.asked === 2;
@@ -217,9 +233,9 @@ function diagNext(correct) {
     s.byStage[sid] = pass;
     if (!pass) s.fails++;
     s.si++; s.asked = 0; s.ok = 0;
-    if (s.fails >= 2 || s.si >= E.STAGES.length || Date.now() - s.start > DIAG_MS) return finishDiag();
+    if (s.fails >= 2 || s.si >= s.ds.length || Date.now() - s.start > DIAG_MS) return finishDiag();
   }
-  s.p = E.generate(E.STAGES[s.si].id);
+  s.p = E.generate(s.ds[s.si]);
   s.idx++;
   play();
 }
@@ -277,13 +293,16 @@ function decAligned(x, fmax) { // 소수점 위치 맞추기: 오른쪽을 빈�
 }
 function problemHTML(p) {
   if (p.layout === 'h') {
-    return '<div class="horiz"><span>' + p.a + '</span><span>' + p.op + '</span><span>' + p.b + '</span><span>=</span><span class="box on" id="f0">&nbsp;</span></div>';
+    if (p.expr) return '<div class="horiz expr"><span>' + esc(p.expr) + '</span><span>=</span><span class="box on" id="f0">&nbsp;</span></div>' + (/[(×÷]/.test(p.expr) && /[+−]/.test(p.expr) ? '<p class="muted center">괄호 → 곱셈·나눗셈 → 덧셈·뺄셈 순서예요.</p>' : '');
+    const t = x => p.kind === 'dec' ? E.decStr(x) : x;
+    return '<div class="horiz"><span>' + t(p.a) + '</span><span>' + p.op + '</span><span>' + t(p.b) + '</span><span>=</span><span class="box on" id="f0">&nbsp;</span></div>';
   }
   if (p.kind === 'frac') {
-    const fr = (f, d) => (f.w ? '<span>' + f.w + '</span>' : '') + (f.n ? '<span class="frac"><b>' + f.n + '</b><b>' + d + '</b></span>' : '');
-    return '<div class="fq"><span class="mixed">' + fr(p.a, p.den) + '</span><span>' + p.op + '</span><span class="mixed">' + fr(p.b, p.den) + '</span><span>=</span>' +
+    const fr = (f, d) => { d = f.d || d; return (f.w || !f.n ? '<span>' + (f.w || 0) + '</span>' : '') + (f.n ? '<span class="frac"><b>' + f.n + '</b><b>' + d + '</b></span>' : ''); };
+    const left = p.b ? '<span class="mixed">' + fr(p.a, p.den) + '</span><span>' + p.op + '</span><span class="mixed">' + fr(p.b, p.den) + '</span>' : '<span class="mixed">' + fr(p.a, p.den) + '</span>';
+    return '<div class="fq">' + left + '<span>=</span>' +
       '<span class="mixed"><span class="box" id="f0">&nbsp;</span><span class="frac fin"><b class="box" id="f1">&nbsp;</b><i class="fl"></i><b class="box" id="f2">&nbsp;</b></span></span></div>' +
-      '<p class="muted center">자연수가 없으면 비워 둬요. 가분수로 써도 맞아요.</p>';
+      '<p class="muted center">' + (p.simplest ? (p.b ? '' : '분자와 분모를 같은 수로 나눠요. ') + '기약분수로 써요. 가분수는 대분수로 바꿔요. 자연수가 없으면 비워 둬요.' : '자연수가 없으면 비워 둬요. 가분수로 써도 맞아요.') + '</p>';
   }
   if (p.op === '÷') {
     const L = String(p.a).length;
@@ -497,7 +516,7 @@ function result(o) {
     const passed = E.STAGES.filter(s => o.byStage[s.id] === true).length;
     $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center">' + A.capy({ mood: 'happy' }) + '</div>' +
       '<h2>실력 확인 끝! 수고했어</h2><p>' + passed + '개 단계는 벌써 잘해서 건너뛸게. 오늘부터 <b>' + esc(f.name) + '</b>부터 시작하자!</p>' +
-      '<div class="card">' + E.STAGES.map(s => '<div class="row" style="justify-content:space-between"><span>' + esc(s.name) + '</span><span class="muted">' + (o.byStage[s.id] === true ? '통과' : o.byStage[s.id] === false ? '여기부터 연습' : '아직 안 봄') + '</span></div>').join('') + '</div>' +
+      '<div class="card">' + E.STAGES.filter(inRange).map(s => '<div class="row" style="justify-content:space-between"><span>' + esc(s.name) + '</span><span class="muted">' + (o.byStage[s.id] === true ? '통과' : o.byStage[s.id] === false ? '여기부터 연습' : '아직 안 봄') + '</span></div>').join('') + '</div>' +
       '<button class="main" id="h">좋아!</button></div>';
     document.getElementById('h').onclick = () => go('home');
     return;
@@ -521,16 +540,16 @@ function result(o) {
 function map() {
   const f = focusStage();
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">단계 지도</h2>' + bananaPill() + '</div>' +
-    '<p class="pad muted" style="margin:0;padding-top:0">익힌 단계와 지금 단계는 눌러서 따로 연습할 수 있어요.</p>' +
+    '<p class="pad muted" style="margin:0;padding-top:0">지금 ' + curGrade() + '학년 ' + semester() + '학기예요. 익힌 단계와 지금 단계는 눌러서 따로 연습할 수 있어요.</p>' +
     '<div class="path">' + E.STAGES.map((s, i) => {
-      const x = st(s.id), cls = x.mastered ? 'ok' : s.id === f ? 'cur' : 'lock';
+      const x = st(s.id), cls = x.mastered ? 'ok' : s.id === f ? 'cur' : 'lock', future = !inRange(s);
       return '<button class="stone ' + cls + '" data-id="' + s.id + '"><span class="n">' + (x.mastered ? '★' : i + 1) + '</span><span class="grow">' + esc(s.name) +
-        '<small>' + s.grade + ' 범위' + (s.id === f ? ' · 지금 여기!' : '') + '</small>' + (s.id === f ? '<span class="meter"><i style="width:' + Math.round(masteryProgress(s.id) * 100) + '%"></i></span>' : '') + '</span></button>';
+        '<small>' + s.grade + ' ' + s.sem + '학기' + (s.id === f ? ' · 지금 여기!' : schoolNow(s) ? ' · 학교에서 지금 배워요' : future && !x.mastered ? ' · ' + s.g + '학년이 되면 열려요' : '') + '</small>' + (s.id === f ? '<span class="meter"><i style="width:' + Math.round(masteryProgress(s.id) * 100) + '%"></i></span>' : '') + '</span></button>';
     }).join('') + '</div>';
   document.getElementById('back').onclick = () => go('home');
   document.querySelectorAll('.stone').forEach(b => b.onclick = () => {
     const id = b.dataset.id;
-    if (!unlocked(id)) { b.querySelector('small').textContent = '앞 단계를 먼저 익히면 열려요'; return; }
+    if (!unlocked(id)) { const sg = E.STAGE[id]; b.querySelector('small').textContent = inRange(sg) ? '앞 단계를 먼저 익히면 열려요' : sg.g + '학년이 되면 열려요. 지금 학년 단계를 다 익히면 미리 할 수 있어요'; return; }
     const list = []; for (let i = 0; i < S.settings.perDay; i++) list.push(E.generate(id));
     startSession('practice', list, id);
   });
@@ -641,11 +660,14 @@ function parent() {
     '<div class="card"><h3 style="margin-top:0">최근 14일</h3><div class="bars">' + days.map(x => '<div class="bar-row"><span>' + x.d.slice(5).replace('-', '/') + '</span><span class="t"><i style="width:' + Math.round(x.acc * 100) + '%"></i></span><span>' + (x.n ? x.n + '문제' : '-') + '</span></div>').join('') + '</div><p class="muted">막대 길이는 그날 정확도예요.</p></div>' +
     '<div class="card"><h3 style="margin-top:0">자주 하는 실수 (최근 30일)</h3>' + (tagRows.length ? '<div class="bars">' + tagRows.map(([t, n]) => '<div class="bar-row" style="grid-template-columns:9em minmax(0,1fr) 2.5em"><span>' + esc(E.TAGS[t].label) + '</span><span class="t"><i class="r" style="width:' + Math.round(n / maxTag * 100) + '%"></i></span><span>' + n + '번</span></div>').join('') + '</div>' +
       '<p class="muted">가장 많은 실수: ' + esc(E.TAGS[tagRows[0][0]].label) + '. 도와줄 말: ' + esc(E.TAGS[tagRows[0][0]].tip) + '</p>' : '<p class="muted">아직 기록이 없어요.</p>') + '</div>' +
+    gradeCard() +
     '<div class="card"><h3 style="margin-top:0">단계와 교육과정 성취기준</h3><p class="muted">2022 개정 교육과정(교육부 고시 제2022-33호). 지금 단계: ' + esc(E.STAGE[f].name) + '. 복습 대기 ' + S.reviews.length + '문제.</p><div style="overflow-x:auto"><table><thead><tr><th>단계</th><th>성취기준</th><th>상태</th></tr></thead><tbody>' +
       E.STAGES.map(s => { const x = st(s.id), a = recentAcc(s.id); return '<tr><td>' + esc(s.name) + '<br><span class="muted">' + s.grade + '</span></td><td><span class="tag">[' + s.std + ']</span> <span class="muted">' + esc(E.STD[s.std]) + '</span></td><td>' + (x.mastered ? (x.via === 'diag' ? '진단 통과' : '익힘 ' + x.at.slice(5)) : s.id === f ? '연습 중' : '대기') + (a !== null && x.via !== 'diag' ? '<br><span class="muted">최근 ' + Math.round(a * 100) + '%</span>' : '') + '</td></tr>'; }).join('') +
     '</tbody></table></div></div>' +
     '<div class="card stack"><h3 style="margin:0">설정</h3>' +
       '<label>앱 안에서 부를 이름 <input id="sName" maxlength="10" value="' + esc(S.name) + '"></label>' +
+      '<label>올해(' + schoolYear() + '학년도) 학년 <select id="sG">' + [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (curGrade() === n ? ' selected' : '') + '>' + n + '학년</option>').join('') + '</select></label>' +
+      '<p class="muted" style="margin:0">매년 3월에 저절로 한 학년 올라가고, 새 학년 단계가 열려요.</p>' +
       '<label>하루 문제 수 <select id="sN">' + [10, 15, 20].map(n => '<option' + (S.settings.perDay === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       '<label class="row"><input type="checkbox" id="sSnd" style="width:auto"' + (S.settings.sound ? ' checked' : '') + '> 효과음</label>' +
       '<button id="sSave">설정 저장</button>' +
@@ -655,12 +677,23 @@ function parent() {
     '</div><button class="ghost" id="lock">어른용 화면 닫기</button></div>';
   document.getElementById('back').onclick = () => go('home');
   document.getElementById('lock').onclick = () => { parentOpen = false; go('home'); };
-  document.getElementById('sSave').onclick = () => { S.name = document.getElementById('sName').value.trim().slice(0, 10) || S.name; S.settings.perDay = +document.getElementById('sN').value; S.settings.sound = document.getElementById('sSnd').checked; save(); parent(); };
+  document.getElementById('sSave').onclick = () => { S.name = document.getElementById('sName').value.trim().slice(0, 10) || S.name; S.settings.perDay = +document.getElementById('sN').value; S.settings.sound = document.getElementById('sSnd').checked; const ng = +document.getElementById('sG').value; if (ng !== curGrade()) { S.grade = { g: ng, sy: schoolYear() }; S.lastGrade = ng; } save(); parent(); };
   document.getElementById('reDiag').onclick = () => { for (const k in S.stages) { S.stages[k].mastered = false; S.stages[k].hist = []; } S.diagDone = false; save(); parentOpen = false; startDiag(); };
   const bk = document.getElementById('bk'); bk.value = JSON.stringify(S);
   document.getElementById('cp').onclick = async () => { try { await navigator.clipboard.writeText(bk.value); document.getElementById('bkMsg').textContent = '복사했어요.'; } catch (e) { bk.select(); document.getElementById('bkMsg').textContent = '글이 선택됐어요. 길게 눌러 복사해 주세요.'; } };
   document.getElementById('imp').onclick = () => { try { const o = JSON.parse(bk.value); if (o.v !== 1) throw 0; S = Object.assign(fresh(), o); save(); document.getElementById('bkMsg').textContent = '불러왔어요.'; setTimeout(parent, 600); } catch (e) { document.getElementById('bkMsg').textContent = '기록 형식이 아니에요.'; } };
   document.getElementById('wipe').onclick = () => { S = fresh(); save(); parentOpen = false; go('home'); };
+}
+function gradeCard() {
+  const g = curGrade(), m = semester();
+  const exp = E.STAGES.filter(expectedNow), done = exp.filter(x => st(x.id).mastered), behind = exp.filter(x => !st(x.id).mastered);
+  const ahead = E.STAGES.filter(x => !expectedNow(x) && st(x.id).mastered);
+  return '<div class="card"><h3 style="margin-top:0">학년 진도 (' + g + '학년 ' + m + '학기 기준)</h3>' +
+    '<p style="margin:0">학교 진도로 지금까지 배웠을 단계 <b>' + exp.length + '개</b> 중 <b>' + done.length + '개</b>를 익혔어요.</p>' +
+    '<div class="meter"><i style="width:' + Math.round(exp.length ? done.length / exp.length * 100 : 100) + '%"></i></div>' +
+    (behind.length ? '<p class="muted">아직 익히는 중: ' + behind.map(x => esc(x.name) + '(' + x.g + '-' + x.sem + ')').join(', ') + '</p>' : '<p class="muted">학교 진도를 다 따라잡았어요!</p>') +
+    (ahead.length ? '<p class="muted">미리 익힌 단계: ' + ahead.map(x => esc(x.name)).join(', ') + '</p>' : '') +
+    '<p class="muted">앱은 지금 학년까지의 단계를 앞에서부터 차례로 연습시키고, 다 익히면 다음 학년 단계를 미리 열어요.</p></div>';
 }
 function checkChart() {
   const c = S.checks; if (!c.length) return '<p class="muted">아직 점검 기록이 없어요.</p>';
