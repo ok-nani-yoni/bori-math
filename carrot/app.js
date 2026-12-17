@@ -796,6 +796,12 @@ const BOX_PRICE = 30;
 function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
 function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
 let shopTab = 'all', tryId = '';
+// 가게 미리보기: 아직 안 붙인 스티커를 붙일 자리에 살짝 보여 준다
+function stkPreview(it) {
+  if (!it || stkOf(it.id)) return '';
+  const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50], w = (A.STK_W && A.STK_W[it.slot]) || 24;
+  return '<div class="stk prev" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' + A.item(it.id) + '</div>';
+}
 function shop() {
   const got = grantSpecials();
   const own = S.items.owned, placed = stkPlaced();
