@@ -1,6 +1,6 @@
 {
-  "name": "보리의 연산 온천",
-  "short_name": "연산 온천",
+  "name": "보리 연산",
+  "short_name": "보리 연산",
   "description": "카피바라 보리와 함께하는 하루 10분 연산 연습",
   "lang": "ko",
   "start_url": "./",

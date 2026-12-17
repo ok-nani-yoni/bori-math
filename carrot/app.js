@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
-const APP_VER = '12.18-당근칠판아이콘';
+const APP_VER = '12.19-당근스티커레이어';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -36,6 +36,8 @@ if (typeof S.items.equip === 'string') { const old = S.items.equip; S.items.equi
 stkMigrate();
 // 12/18: 스티커가 캐릭터와 함께 움직이도록 붙은 곳(anchor)을 화면 자리로 한 번 다시 정한다
 if (!S.stkAnchorFix2) { (S.items.stickers || []).forEach(k => { k.anchor = ''; }); S.stkAnchorFix2 = 1; save(); }
+// 12/19: 스티커를 캐릭터 뒤(back)·앞(front) 두 층으로 나눈다. 배경 소품(bg)은 뒤층에서 시작
+if (!S.stkLayer1) { (S.items.stickers || []).forEach(k => { k.layer = stkDefaultLayer(k.id); }); S.stkLayer1 = 1; save(); }
 if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
 // 12/17: 학년 기록 (처음엔 2026학년도 1학년, 어른용 화면에서 바꿀 수 있음)
 if (!S.grade) { S.grade = { g: 1, sy: 2026 }; save(); }
@@ -208,11 +210,12 @@ function home() {
     '<div class="scene' + (stkEdit ? ' editing' : '') + '"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + bgmBtn() + '</div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
     '<div class="chars"><span class="pop">' + A.capy({ mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div>' + stkBoardHTML() +
-    (stkEdit ? '' : '<button class="stkbtn" id="stkbtn" type="button">✨ 스티커 꾸미기</button>') + '</div>' +
+    '</div>' +
     (stkEdit ? stkPanelHTML() : '<div class="menu">' +
     (S.gradeUp ? '<button class="goal" id="gup" style="background:light-dark(#e9fbf5,#1f5c57)">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 당근 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
+    '<button class="stkbtn" id="stkbtn" type="button">✨ 스티커 꾸미기</button>' +
     '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게' + (shopNew() ? ' <span class="dot">N</span>' : '') + '</button></div>' +
     goalHTML() +
     '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>');
@@ -642,6 +645,8 @@ function stkList() {
     // 캐릭터와 함께 움직일지(붙은 곳): main(보리·콩이) · sub(몽글이·깡총이) · bg(배경)
     // 비어 있으면 화면을 보고 정한다 (stkFixAnchors)
     if (k.anchor !== 'main' && k.anchor !== 'sub' && k.anchor !== 'bg') k.anchor = '';
+    // 캐릭터 앞(front)에 그릴지 뒤(back)에 그릴지. 비어 있으면 부위로 정한다
+    if (k.layer !== 'back' && k.layer !== 'front') k.layer = stkDefaultLayer(k.id);
   });
   return S.items.stickers;
 }
@@ -677,9 +682,46 @@ function stkPlace(id) {
 }
 // 스티커판에서만 떼고 보유 목록(owned)에는 그대로 남긴다
 function stkUnstick(id) { S.items.stickers = stkList().filter(k => k.id !== id); if (stkSel === id) stkSel = null; save(); }
-function stkMove(id, d) {
-  const L = stkList(), i = L.findIndex(k => k.id === id); if (i < 0) return;
-  const k = L.splice(i, 1)[0]; if (d > 0) L.push(k); else L.unshift(k); save();
+// ---------- 층: 캐릭터 뒤(back) · 캐릭터 앞(front) ----------
+// 배경 소품(bg)은 처음 붙여도 캐릭터를 가리지 않게 뒤층에서 시작한다
+function stkDefaultLayer(id) {
+  return (A.SHOP.find(x => x.id === id) || {}).slot === 'bg' ? 'back' : 'front';
+}
+function stkLayerOf(k) { return k && k.layer === 'back' ? 'back' : 'front'; }
+// 배열 순서 = 그 층 안의 겹침 순서(뒤→앞). 뒤층을 항상 앞에 모아 둔다
+function stkNormalize() {
+  const L = stkList();
+  const back = L.filter(k => stkLayerOf(k) === 'back'), front = L.filter(k => stkLayerOf(k) === 'front');
+  back.concat(front).forEach((k, i) => { L[i] = k; });
+  L.length = back.length + front.length;
+  return back.length;
+}
+// 각 스티커의 z-index: 캐릭터가 100이므로 뒤층은 1~99, 앞층은 101~199에 고르게 편다
+function stkZMap() {
+  const L = stkList(), nb = stkNormalize(), nf = L.length - nb, map = {};
+  let bi = 0, fi = 0;
+  L.forEach(k => {
+    if (stkLayerOf(k) === 'back') { map[k.id] = nb > 1 ? Math.round(1 + bi * 98 / (nb - 1)) : 50; bi++; }
+    else { map[k.id] = nf > 1 ? Math.round(101 + fi * 98 / (nf - 1)) : 150; fi++; }
+  });
+  return map;
+}
+function stkZOf(id) { return stkZMap()[id] || 150; }
+// 앞으로(+1)·뒤로(-1): 같은 층에서 한 칸씩. 그 층의 끝에서는 캐릭터 반대쪽 층으로 넘어간다
+function stkStep(id, d) {
+  const k = stkOf(id); if (!k) return;
+  const L = stkList(), layer = stkLayerOf(k), same = L.filter(x => stkLayerOf(x) === layer);
+  const r = same.indexOf(k);
+  if (d > 0) {
+    if (r >= 0 && r < same.length - 1) {
+      const ki = L.indexOf(k); L.splice(ki, 1); L.splice(L.indexOf(same[r + 1]), 0, k);
+    } else if (layer === 'back') { k.layer = 'front'; }   // 캐릭터 뒤 맨 앞 → 캐릭터 앞(가장 가까이)
+  } else {
+    if (r > 0) {
+      const ki = L.indexOf(k); L.splice(ki, 1); L.splice(L.indexOf(same[r - 1]), 0, k);
+    } else if (layer === 'front') { k.layer = 'back'; }   // 캐릭터 앞 맨 뒤 → 캐릭터 뒤(가장 가까이)
+  }
+  stkNormalize(); save();
 }
 function stkScale(id, mul) { const k = stkOf(id); if (!k) return; k.s = clampN(Math.round((k.s || 1) * mul * 100) / 100, .45, 3); save(); }
 function stkRot(id) { const k = stkOf(id); if (!k) return; k.r = ((Math.round(k.r || 0) + 15) % 360 + 360) % 360; save(); }
@@ -750,18 +792,19 @@ function stkFixAnchors() {
   });
   if (changed) { save(); stkSyncAnim(); }
 }
-function stkNodeHTML(k, i) {
+function stkNodeHTML(k, zm) {
   const pic = A.item(k.id); if (!pic) return '';
   const on = stkEdit && stkSel === k.id;
   const nm = (A.SHOP.find(x => x.id === k.id) || {}).name || k.id;
-  const z = ((i == null ? stkList().indexOf(k) : i) + 1);
+  const z = (zm && zm[k.id]) || stkZOf(k.id), ly = stkLayerOf(k);
   const an = k.anchor || stkAnchorBySlot(k.id);
-  return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" data-anchor="' + an + '" role="img" aria-label="' + esc(nm) + ' 스티커" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%);z-index:' + z + '">' +
+  return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" data-anchor="' + an + '" data-layer="' + ly + '" role="img" aria-label="' + esc(nm) + ' 스티커" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%);z-index:' + z + '">' +
     '<div class="stkmv"><div class="stkrt" style="transform:rotate(' + (k.r || 0) + 'deg)">' + pic + '</div></div>' +
     (on ? '<button class="stkx" data-unstick="' + esc(k.id) + '" aria-label="떼기">✕</button>' : '') + '</div>';
 }
 function stkBoardHTML(extra) {
-  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map(stkNodeHTML).join('') + (extra || '') + '</div>';
+  const zm = stkZMap();
+  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map(k => stkNodeHTML(k, zm)).join('') + (extra || '') + '</div>';
 }
 // 보드 위에서 그 스티커의 DOM 요소를 찾는다
 function stkEl(id) {
@@ -776,7 +819,13 @@ function stkApplyStyle(id) {
   if (rt) rt.style.transform = 'rotate(' + (k.r || 0) + 'deg)';
 }
 // 겹침 순서(앞으로/뒤로)만 z-index로 반영한다
-function stkApplyZ() { stkList().forEach((k, i) => { const el = stkEl(k.id); if (el) el.style.zIndex = String(i + 1); }); }
+function stkApplyZ() {
+  stkList().forEach(k => {
+    const el = stkEl(k.id); if (!el) return;
+    el.style.zIndex = String(stkZOf(k.id));
+    el.dataset.layer = stkLayerOf(k);
+  });
+}
 // 스티커를 보드에 붙이거나 뗀다 — 캐릭터·버튼 영역은 건드리지 않는다
 function stkAddNode(id) {
   const board = document.getElementById('board'), k = stkOf(id);
@@ -875,8 +924,8 @@ function stkAct(a) {
   if (a === 'small') { stkScale(id, 1 / 1.25); stkApplyStyle(id); }
   else if (a === 'big') { stkScale(id, 1.25); stkApplyStyle(id); }
   else if (a === 'rot') { stkRot(id); stkApplyStyle(id); }
-  else if (a === 'front') { stkMove(id, 1); stkApplyZ(); }
-  else if (a === 'back') { stkMove(id, -1); stkApplyZ(); }
+  else if (a === 'front') { stkStep(id, 1); stkApplyZ(); }
+  else if (a === 'back') { stkStep(id, -1); stkApplyZ(); }
   else if (a === 'off') { stkUnstick(id); stkRemoveNode(id); stkMarkSel(); stkSelSync(); }
 }
 // 고른 표시(테두리·스티커함 ✓·개수)만 갱신한다. 스티커함을 통째로 다시 그리지 않는다.
@@ -948,7 +997,7 @@ let shopTab = 'all', tryId = '';
 function stkPreview(it) {
   if (!it || stkOf(it.id)) return '';
   const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50], w = (A.STK_W && A.STK_W[it.slot]) || 24;
-  return '<div class="stk prev" data-anchor="' + stkAnchorBySlot(it.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' +
+  return '<div class="stk prev" data-anchor="' + stkAnchorBySlot(it.id) + '" data-layer="' + stkDefaultLayer(it.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%);z-index:' + (stkDefaultLayer(it.id) === 'back' ? 50 : 150) + '">' +
     '<div class="stkmv"><div class="stkrt">' + A.item(it.id) + '</div></div></div>';
 }
 function shop() {

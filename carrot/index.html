@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>콩이의 당근 밭 연산</title>
+<title>콩이 연산</title>
 <meta name="claude:search" content="초등 1학년부터 쓰는 하루 10분 연산 연습 웹앱. 아기돼지 콩이와 토끼 깡총이, 당근 모으기. 진단으로 시작 단계를 정하고 학년이 오르면 단계도 올라감.">
 <meta name="theme-color" content="#ff8fae">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="당근 밭 연산">
-<link rel="manifest" href="manifest.webmanifest?v=17">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=17">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=17">
+<meta name="apple-mobile-web-app-title" content="콩이 연산">
+<link rel="manifest" href="manifest.webmanifest?v=18">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=18">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=18">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -109,7 +109,7 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 .pop{animation:pop .5s}
 @keyframes pop{30%{transform:translateY(-12px) scale(1.05)}}
-.fly{position:fixed;z-index:9;pointer-events:none;animation:fly .8s ease-in forwards}
+.fly{position:fixed;z-index:200;pointer-events:none;animation:fly .8s ease-in forwards}
 @keyframes fly{to{transform:translate(var(--dx),var(--dy)) scale(.5);opacity:.2}}
 /* 지도 */
 .path{display:grid;gap:10px;padding:8px 16px 24px}
@@ -225,9 +225,11 @@ button:active{transform:translateY(2px) scale(.95)}
 .goal .meter{display:block}
 @media (max-width:360px){.shop{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* ---------- 스티커 꾸미기 ---------- */
-.scene .stats,.scene .bubble{position:relative;z-index:4}
-.scene .chars{z-index:1}
-.stkboard{position:absolute;inset:0;pointer-events:none;z-index:2}
+/* 스티커는 캐릭터(z-index 100) 뒤(back: 1~99)·앞(front: 101~199) 두 층에 그린다.
+   보드 자체에는 z-index를 두지 않아야 스티커마다 층을 달리할 수 있다. */
+.scene .stats,.scene .bubble{position:relative;z-index:300}
+.scene .chars{z-index:100}
+.stkboard{position:absolute;inset:0;pointer-events:none}
 .stk{position:absolute;pointer-events:none;transform-origin:50% 50%}
 .stk .stkpic{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #0001)}
 /* 스티커가 붙은 캐릭터와 같은 박자로 같이 움직인다 (main: 보리·콩이, sub: 몽글이·깡총이) */
@@ -235,15 +237,16 @@ button:active{transform:translateY(2px) scale(.95)}
 .stk .stkrt{display:block;width:100%}
 .stk[data-anchor="main"] .stkmv{animation:bob 2.8s ease-in-out infinite}
 .stk[data-anchor="sub"] .stkmv{animation:swim 3.4s ease-in-out infinite}
-.stk.prev{opacity:.92;animation:pop .6s var(--spring)}
+.stk.prev{opacity:.92;animation:pop .6s var(--spring);z-index:150}
 .stkboard.edit .stk{pointer-events:auto;touch-action:none;cursor:grab}
 .stkboard.edit .stk.grab{cursor:grabbing}
 .stk.sel{outline:3px dashed var(--water);outline-offset:5px;border-radius:12px}
 .stkx{position:absolute!important;right:-16px;top:-16px;width:32px;height:32px;min-height:0;min-width:0;padding:0;border-radius:99px;background:var(--red);color:#fff;font-size:16px;line-height:32px;text-align:center;box-shadow:0 2px 6px #0004;z-index:5;font-family:Jua,sans-serif}
-.stkbtn{position:absolute;right:12px;bottom:12px;z-index:3;min-height:40px;font-size:15px;padding:6px 14px;border-radius:99px;background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line);font-family:Jua,sans-serif}
+/* 스티커 꾸미기 버튼은 캐릭터를 가리지 않도록 장면(.scene) 밖, 메뉴 안에 둔다 */
+.stkbtn{width:100%;min-height:46px;font-size:17px;padding:8px 16px;border-radius:16px;background:light-dark(#ffeef3,#3b2b35);color:var(--ink);box-shadow:0 3px 0 var(--line);font-family:Jua,sans-serif}
 .scene.editing .chars .capy,.scene.editing .chars .axo{animation:none}
 .scene.editing .stk .stkmv{animation:none}
-.scene.editing .chars{opacity:.98}
+.scene.editing .chars{opacity:.98;pointer-events:none}
 .stkpanel{padding:14px 16px calc(24px + env(safe-area-inset-bottom));display:grid;gap:10px}
 .stksel{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 var(--line)}
 .stksel .nm{font-size:16px;min-width:5em}
@@ -262,7 +265,7 @@ button:active{transform:translateY(2px) scale(.95)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .scene .pool{background:#7ccf6a;opacity:.45}
 .steam{display:none}
-.scene .chars{z-index:1}
+.scene .chars{z-index:100}
 .horiz .box,.bondq .box{background:var(--card);width:auto;display:inline-flex;text-align:center;gap:0}
 .horiz:has(.box){flex-wrap:nowrap}
 .horiz.long3 .box{min-width:1.3em}
@@ -284,9 +287,9 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=17"></script>
-<script src="art.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="engine.js?v=18"></script>
+<script src="art.js?v=18"></script>
+<script src="app.js?v=18"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';
