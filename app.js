@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.19-스티커레이어3';
+const APP_VER = '12.20-연속보너스';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -19,7 +19,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- 저장 ----------
 function fresh() {
-  return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, bananas: 0, streak: { count: 0, last: '' },
+  return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, bananas: 0, streak: { count: 0, last: '', bonus: [] },
     stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], stickers: [], equip: {}, stk: 2 }, diagDone: false };
 }
 let mem = null;
@@ -39,6 +39,12 @@ if (!S.stkAnchorFix2) { (S.items.stickers || []).forEach(k => { k.anchor = ''; }
 // 12/19: 스티커를 캐릭터 뒤(back)·앞(front) 두 층으로 나눈다. 배경 소품(bg)은 뒤층에서 시작
 if (!S.stkLayer1) { (S.items.stickers || []).forEach(k => { k.layer = stkDefaultLayer(k.id); }); S.stkLayer1 = 1; save(); }
 if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
+// 12/20: 연속 출석 마일스톤 보너스를 받은 날 목록 (예전 기록에는 없으니 한 번 만들어 둔다)
+if (!S.streak.bonus) S.streak.bonus = [];
+// 12/20: 꾸미기 페이지(마당) — 처음엔 1페이지, 조건을 채우면 2·3페이지가 열린다
+if (!(S.stkPages >= 1)) S.stkPages = 1;
+if (S.pageNew == null) S.pageNew = -1;
+if (!(S.stkPage >= 0 && S.stkPage <= 2)) S.stkPage = 0;
 // 12/17: 학년 기록 (처음엔 2026학년도 4학년, 어른용 화면에서 바꿀 수 있음)
 if (!S.grade) { S.grade = { g: 4, sy: 2026 }; save(); }
 if (!S.lastGrade) { S.lastGrade = Math.max(1, Math.min(6, S.grade.g + (new Date().getMonth() >= 2 ? new Date().getFullYear() : new Date().getFullYear() - 1) - S.grade.sy)); save(); }
@@ -64,10 +70,10 @@ function wakeAudio() {
 document.addEventListener('visibilitychange', wakeAudio);
 addEventListener('pageshow', wakeAudio);
 addEventListener('focus', wakeAudio);
-// 휴대폰은 처음 손가락으로 누를 때 소리를 깨워야 한다 (아이폰 무음 스위치도 피함)
+// 휴대폰은 처음 손가락으로 누를 때 소리를 깨워야 한다 (아이폰 무음 스위치를 켜면 조용해지도록 ambient)
 function unlockAudio() {
   try {
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
     const a = audio(), o = a.createOscillator(), g = a.createGain();
     g.gain.value = 0.0001; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.02);
   } catch (e) {}
@@ -173,6 +179,15 @@ function confetti(n) {
 function closeFb(fb, then) { fb.classList.add('out'); setTimeout(() => { fb.remove(); then(); }, 230); }
 function bananaPill() { return '<span class="pill" id="banCount">' + A.banana(22) + ' ' + S.bananas + '</span>'; }
 function streakPill() { return '<span class="pill" title="연속 학습일">🔥 ' + S.streak.count + '일</span>'; }
+// 연속 출석 마일스톤: 3·7·14·30일을 채우면 한 번씩 보너스를 준다
+const STREAK_BONUS = [{ d: 3, n: 15 }, { d: 7, n: 40 }, { d: 14, n: 80 }, { d: 30, n: 150 }];
+function streakBonusFor(n) { const m = STREAK_BONUS.find(x => x.d === n); return m ? m.n : 0; }
+function nextStreakBonus(n) { return STREAK_BONUS.find(x => x.d > n) || null; }
+function streakHint() {
+  const nx = nextStreakBonus(S.streak.count);
+  if (!S.streak.count) return '3일 연속이면 보너스 바나나 15개, 7일이면 40개!';
+  return nx ? '🔥 연속 ' + S.streak.count + '일 · ' + nx.d + '일 되면 보너스 바나나 ' + nx.n + '개!' : '🔥 연속 ' + S.streak.count + '일 · 최고 기록이야!';
+}
 // 배경음악 켜기·끄기 버튼 (저장된 설정은 어른용 화면의 효과음과 따로 움직인다)
 const BGM_KEY = 'bori_bgm';
 function bgmOn() { try { return localStorage.getItem(BGM_KEY) !== '0'; } catch (e) { return true; } }
@@ -209,12 +224,14 @@ function home() {
     wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
     dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
   $app.innerHTML = (stkEdit ? '<div class="top"><button class="x" id="stkBack" aria-label="닫기">←</button><h2 class="grow" style="margin:0;font-size:22px">스티커 꾸미기</h2><button class="main" id="stkDone" style="min-height:44px;font-size:18px;padding:6px 18px">완료</button></div>' : '') +
-    '<div class="scene' + (stkEdit ? ' editing' : '') + '"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + bgmBtn() + '</div>' +
+    stkPageBarHTML() + '<div class="scene pg' + stkPage + (stkEdit ? ' editing' : '') + '"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + bgmBtn() + '</div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
     '<div class="chars"><span class="pop">' + A.capy({ mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div>' + stkBoardHTML() +
     '</div>' +
     (stkEdit ? stkPanelHTML() : '<div class="menu">' +
-    (S.gradeUp ? '<button class="goal" id="gup" style="background:light-dark(#e9fbf5,#1f5c57)">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 바나나 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
+    (S.pageNew >= 0 ? '<button class="goal" id="pgNew" style="background:linear-gradient(135deg,#fff3c4,#ffd6e7)">🎉 <b>새 꾸미기 마당' + ((S.pageNewN || 1) > 1 ? ' ' + S.pageNewN + '개가' : '이') + ' 열렸어!</b><span>' + esc(STK_PAGES[S.pageNew].name) + ' (눌러서 보기)</span></button>' : '') +
+    (S.gradeUp ? '<button class="goal" id="gup" style="background:#e9fbf5">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 바나나 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
+    '<p class="muted center" style="margin:0">' + streakHint() + '</p>' +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
     '<button class="stkbtn" id="stkbtn" type="button">✨ 스티커 꾸미기</button>' +
@@ -222,18 +239,19 @@ function home() {
     goalHTML() +
     '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>');
   if (stkEdit) {
-    stkBind(); stkBindPanel(); stkFixAnchors(); stkSyncAnim();
+    stkBind(); stkBindPanel(); stkFixAnchors(); stkSyncAnim(); stkBindPageBar();
     document.getElementById('stkDone').onclick = () => { stkEdit = false; stkSel = null; save(); sYay(); go('home'); };
     document.getElementById('stkBack').onclick = () => { stkEdit = false; stkSel = null; go('home'); };
     return;
   }
-  stkFixAnchors(); stkSyncAnim();
+  stkFixAnchors(); stkSyncAnim(); stkBindPageBar();
   document.getElementById('stkbtn').onclick = () => { stkEdit = true; stkSel = null; sTap(); home(); };
   document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
   document.getElementById('map').onclick = () => go('map');
   document.getElementById('shop').onclick = () => go('shop');
   const gb = document.getElementById('goal'); if (gb) gb.onclick = () => go('shop');
+  const pgN = document.getElementById('pgNew'); if (pgN) pgN.onclick = () => { const i = S.pageNew; S.pageNew = -1; if (i >= 0) { stkPage = i; S.stkPage = i; } save(); sYay(); setTimeout(() => confetti(24), 250); go('home'); };
   const gu = document.getElementById('gup'); if (gu) { setTimeout(() => confetti(20), 400); gu.onclick = () => { S.gradeUp = 0; save(); home(); }; }
   document.getElementById('parent').onclick = () => go('parent');
 }
@@ -493,16 +511,23 @@ function finishSession() {
   const kind = s.kind0;
   const tot = res.length, ok = res.filter(r => r.ok).length, sec = res.reduce((a, r) => a + r.sec, 0);
   const tags = {}; res.forEach(r => { if (r.tag) tags[r.tag] = (tags[r.tag] || 0) + 1; });
-  let streakUp = false;
+  let streakUp = false, streakBonus = 0;
   if (kind === 'daily' || kind === 'practice') {
     S.sessions.push({ date: today(), type: kind === 'daily' && !dailyDone() ? 'daily' : 'extra', n: tot, ok, avgSec: tot ? sec / tot : 0, stage: s.stageId || focusStage(), tags });
     if (S.streak.last !== today()) {
-      S.streak.count = S.streak.last === addDays(today(), -1) ? S.streak.count + 1 : 1; S.streak.last = today(); S.bestStreak = Math.max(S.bestStreak || 0, S.streak.count); streakUp = true; S.bananas += 5; s.earned += 5;
+      const cont = S.streak.last === addDays(today(), -1);
+      S.streak.count = cont ? S.streak.count + 1 : 1;
+      if (!cont) S.streak.bonus = []; // 새 연속 기록이 시작되면 마일스톤도 다시 센다
+      S.streak.last = today(); S.bestStreak = Math.max(S.bestStreak || 0, S.streak.count); streakUp = true; S.bananas += 5; s.earned += 5;
+      // 3·7·14·30일 마일스톤 보너스 (오늘 이미 받았으면 아래에서 걸러 낸다)
+      const bn = streakBonusFor(S.streak.count);
+      if (bn && !(S.streak.bonus || []).includes(S.streak.count)) { S.streak.bonus = S.streak.bonus || []; S.streak.bonus.push(S.streak.count); S.bananas += bn; s.earned += bn; streakBonus = bn; }
     }
   }
   if (kind === 'weekly') S.checks.push({ date: today(), type: 'weekly', n: tot, acc: tot ? ok / tot : 0, avgSec: tot ? sec / tot : 0, focus: focusStage(), tags });
+  stkPagesCheck();
   save();
-  go('result', { kind, tot, ok, earned: s.earned, unlocked: s.unlocked, streakUp, avg: tot ? sec / tot : 0 });
+  go('result', { kind, tot, ok, earned: s.earned, unlocked: s.unlocked, streakUp, streakBonus, avg: tot ? sec / tot : 0 });
 }
 function quitAsk() {
   if (document.querySelector('.fb')) return;
@@ -573,11 +598,12 @@ function result(o) {
   $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center pop">' + A.capy({ mood: 'happy' }) + '</div>' +
     '<h2 class="center">' + (o.kind === 'weekly' ? '주간 점검 끝!' : '오늘 몫 완료!') + '</h2>' +
     '<div class="kpis"><div><b>' + o.ok + '/' + o.tot + '</b>맞힘</div><div><b>' + (o.earned || 0) + '</b>바나나</div><div><b>' + S.streak.count + '일</b>연속</div></div>' +
+    (o.streakBonus ? '<div class="card center pop" style="background:linear-gradient(135deg,#fff3c4,#ffd6e7)"><h3 style="margin:0">🔥 ' + S.streak.count + '일 연속 달성!</h3><p style="margin:6px 0 0">연속 출석 보너스 <b>바나나 ' + o.streakBonus + '개</b>를 받았어!</p></div>' : '') +
     (un.length ? '<div class="card center"><h3>새 단계 열림!</h3><p>' + un.map(esc).join(', ') + ' 익힘 완료. 보너스 바나나 10개!</p></div>' : '') +
     (o.kind !== 'weekly' ? '<div class="card"><div class="muted">' + esc(f.name) + ' 익히기</div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="margin-top:4px">최근 10문제 중 9문제를 맞히면 다음 단계가 열려요.</div></div>' : '') +
     '<p class="center">' + (pct >= 90 ? '완벽에 가까워! 보리가 바나나 파티를 열었어.' : pct >= 70 ? '잘했어! 헷갈린 건 몽글이가 내일 다시 가져올게.' : '오늘도 끝까지 했다는 게 제일 멋져. 내일 또 하자!') + '</p>' +
     '<button class="main" id="h">홈으로</button></div>';
-  if (un.length || pct >= 90) { sYay(); setTimeout(() => confetti(24), 300); }
+  if (un.length || pct >= 90 || o.streakBonus) { sYay(); setTimeout(() => confetti(o.streakBonus ? 36 : 24), 300); }
   const gotSp = grantSpecials(); if (gotSp.length) setTimeout(() => celebrate(gotSp[0], '특별 선물을 받았어!'), 900);
   document.getElementById('h').onclick = () => go('home');
 }
@@ -601,6 +627,60 @@ function map() {
   });
 }
 
+// ---------- 꾸미기 페이지 (마당) ----------
+// 1페이지는 처음부터, 2·3페이지는 연속 출석·누적 학습일·익힌 단계로 열린다.
+const STK_PAGES = [
+  { name: '🏞️ 보리 온천 마당', need: '' },
+  { name: '🌸 꽃피는 피크닉 마당', need: '3일 연속 출석(또는 누적 3일 학습·3단계 익힘)' },
+  { name: '✨ 별빛 캠핑 밤', need: '7일 연속 출석(또는 누적 7일 학습·6단계 익힘)' }
+];
+let stkPage = Math.min(2, Math.max(0, S.stkPage | 0));
+function studyDays() { const d = {}; (S.log || []).forEach(l => { if (l && l.d) d[l.d] = 1; }); return Object.keys(d).length; }
+function stkPageOpen(i) {
+  if (i <= 0) return true;
+  const m = masteredCount(), s = S.streak.count || 0, d = studyDays();
+  return i === 1 ? (s >= 3 || d >= 3 || m >= 3) : (s >= 7 || d >= 7 || m >= 6);
+}
+// 조건을 채운 페이지는 한 번 열리면 계속 열려 있다 (S.stkPages = 열린 페이지 수)
+function stkPagesCheck() {
+  let opened = 1;
+  for (let i = 1; i < STK_PAGES.length; i++) if (stkPageOpen(i)) opened = i + 1;
+  if (opened > (S.stkPages || 1)) { S.pageNewN = opened - (S.stkPages || 1); S.stkPages = opened; S.pageNew = opened - 1; save(); return opened - 1; }
+  return -1;
+}
+function stkPageBarHTML() {
+  if (!(stkPage >= 0 && stkPage < (S.stkPages || 1))) stkPage = 0; // 기록을 되돌렸을 때 잠긴 마당에 있지 않게
+  const p = stkPage, n = STK_PAGES.length, nx = p + 1;
+  const nxOpen = nx < n && nx + 1 <= (S.stkPages || 1);
+  return '<div class="pagebar">' +
+    '<button class="pgarr' + (p <= 0 ? ' off' : '') + '" data-pgd="-1" aria-label="앞 마당">◀</button>' +
+    '<button class="pgname" data-pgname="1" aria-label="지금 마당">' + esc(STK_PAGES[p].name) + '<span class="pgno">' + (p + 1) + '/' + n + '</span></button>' +
+    '<button class="pgarr' + (nx >= n ? ' off' : '') + '" data-pgd="1" aria-label="다음 마당">' + (nx < n && !nxOpen ? '🔒' : '▶') + '</button>' +
+    '</div>';
+}
+function stkBindPageBar() {
+  document.querySelectorAll('[data-pgd]').forEach(b => b.onclick = () => stkPageGo(stkPage + (+b.dataset.pgd)));
+  const nm = document.querySelector('[data-pgname]'); if (nm) nm.onclick = () => {
+    const nx = stkPage + 1;
+    if (nx < STK_PAGES.length && nx + 1 > (S.stkPages || 1)) toast('🔒 ' + STK_PAGES[nx].name + ' — ' + STK_PAGES[nx].need + ' 하면 열려요!');
+    else toast('지금 ' + (stkPage + 1) + '번째 마당이에요.');
+  };
+}
+function stkPageGo(i) {
+  if (i < 0 || i >= STK_PAGES.length || i === stkPage) return;
+  if (i + 1 > (S.stkPages || 1)) {
+    // 조건을 막 채웠는데 아직 확인 전이면 여기서 열어 준다
+    if (stkPageOpen(i)) { S.stkPages = i + 1; }
+    else { toast('🔒 ' + STK_PAGES[i].name + ' — ' + STK_PAGES[i].need + ' 하면 열려요!'); return; }
+  }
+  stkPage = i; stkSel = null; S.stkPage = i; save(); sTap(); go('home');
+}
+function toast(msg) {
+  const old = document.getElementById('toast'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(() => { el.remove(); }, 2800);
+}
+
 // ---------- 스티커 꾸미기 (산 아이템을 캐릭터·마당 위에 자유롭게) ----------
 let stkEdit = false, stkSel = null;
 function stkList() {
@@ -613,11 +693,14 @@ function stkList() {
     if (k.anchor !== 'main' && k.anchor !== 'sub' && k.anchor !== 'bg') k.anchor = '';
     // 캐릭터 앞(front)에 그릴지 뒤(back)에 그릴지. 비어 있으면 부위로 정한다
     if (k.layer !== 'back' && k.layer !== 'front') k.layer = stkDefaultLayer(k.id);
+    // 어느 마당(페이지)에 붙인 스티커인지. 예전 기록은 1페이지로 친다
+    if (k.page !== 1 && k.page !== 2) k.page = 0;
   });
   return S.items.stickers;
 }
-function stkOf(id) { return stkList().find(k => k.id === id); }
-function stkPlaced() { const o = {}; stkList().forEach(k => { o[k.id] = k; }); return o; }
+function stkPageList() { return stkList().filter(k => k.page === stkPage); }
+function stkOf(id) { return stkPageList().find(k => k.id === id); }
+function stkPlaced() { const o = {}; stkPageList().forEach(k => { o[k.id] = k; }); return o; }
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 // 예전 부위별 착용(equip)을 스티커로 한 번만 옮긴다. 입고 있던 것이 사라지지 않게.
 function stkMigrate() {
@@ -640,14 +723,14 @@ function stkPlace(id) {
   if (!stkOf(id)) {
     const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50];
     let h = 0; for (const c of id) h += c.charCodeAt(0);
-    const k = { id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0 };
+    const k = { id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0, page: stkPage };
     k.anchor = stkAnchorFor(id, k.x, k.y);
     stkList().push(k);
   }
   stkSel = id; save();
 }
 // 스티커판에서만 떼고 보유 목록(owned)에는 그대로 남긴다
-function stkUnstick(id) { S.items.stickers = stkList().filter(k => k.id !== id); if (stkSel === id) stkSel = null; save(); }
+function stkUnstick(id) { const k = stkOf(id); S.items.stickers = stkList().filter(x => x !== k); if (stkSel === id) stkSel = null; save(); }
 // ---------- 층: 캐릭터 뒤(back) · 캐릭터 앞(front) ----------
 // 배경 소품(bg)은 처음 붙여도 캐릭터를 가리지 않게 뒤층에서 시작한다
 function stkDefaultLayer(id) {
@@ -656,37 +739,39 @@ function stkDefaultLayer(id) {
 function stkLayerOf(k) { return k && k.layer === 'back' ? 'back' : 'front'; }
 // 배열 순서 = 그 층 안의 겹침 순서(뒤→앞). 뒤층을 항상 앞에 모아 둔다
 function stkNormalize() {
-  const L = stkList();
-  const back = L.filter(k => stkLayerOf(k) === 'back'), front = L.filter(k => stkLayerOf(k) === 'front');
-  back.concat(front).forEach((k, i) => { L[i] = k; });
-  L.length = back.length + front.length;
-  return back.length;
+  const L = stkList(), out = [];
+  // 배열 순서 = 겹침 순서. 마당(페이지)별로 모으고, 그 안에서 뒤층 → 앞층 순으로 둔다
+  for (let p = 0; p < STK_PAGES.length; p++) {
+    const inP = L.filter(k => k.page === p);
+    inP.filter(k => stkLayerOf(k) === 'back').forEach(k => out.push(k));
+    inP.filter(k => stkLayerOf(k) === 'front').forEach(k => out.push(k));
+  }
+  out.forEach((k, i) => { L[i] = k; });
+  L.length = out.length;
+  return L.filter(k => k.page === stkPage && stkLayerOf(k) === 'back').length;
 }
 // 각 스티커의 z-index: 캐릭터가 100이므로 뒤층은 1~99, 앞층은 101~199에 고르게 편다
 function stkZMap() {
-  const L = stkList(), nb = stkNormalize(), nf = L.length - nb, map = {};
-  let bi = 0, fi = 0;
-  L.forEach(k => {
-    if (stkLayerOf(k) === 'back') { map[k.id] = nb > 1 ? Math.round(1 + bi * 98 / (nb - 1)) : 50; bi++; }
-    else { map[k.id] = nf > 1 ? Math.round(101 + fi * 98 / (nf - 1)) : 150; fi++; }
-  });
+  stkNormalize();
+  const L = stkPageList(), back = L.filter(k => stkLayerOf(k) === 'back'), front = L.filter(k => stkLayerOf(k) === 'front'), map = {};
+  back.forEach((k, i) => { map[k.id] = back.length > 1 ? Math.round(1 + i * 98 / (back.length - 1)) : 50; });
+  front.forEach((k, i) => { map[k.id] = front.length > 1 ? Math.round(101 + i * 98 / (front.length - 1)) : 150; });
   return map;
 }
 function stkZOf(id) { return stkZMap()[id] || 150; }
 // 앞으로(+1)·뒤로(-1): 같은 층에서 한 칸씩. 그 층의 끝에서는 캐릭터 반대쪽 층으로 넘어간다
 function stkStep(id, d) {
   const k = stkOf(id); if (!k) return;
-  const L = stkList(), layer = stkLayerOf(k), same = L.filter(x => stkLayerOf(x) === layer);
-  const r = same.indexOf(k);
+  const L = stkPageList(), layer = stkLayerOf(k), same = L.filter(x => stkLayerOf(x) === layer);
+  const r = same.indexOf(k), all = stkList();
+  // 같은 층 안에서 이웃과 자리를 맞바꾼다 (다른 마당 스티커는 건드리지 않는다)
+  const swap = (x, y) => { const i = all.indexOf(x), j = all.indexOf(y); if (i > -1 && j > -1) { all[i] = y; all[j] = x; } };
   if (d > 0) {
-    if (r >= 0 && r < same.length - 1) {
-      // 한 칸 앞으로: k를 빼면 뒤에 있던 같은 층 친구의 자리가 하나 당겨지므로 그 '다음' 자리에 넣는다
-      const ki = L.indexOf(k); L.splice(ki, 1); L.splice(L.indexOf(same[r + 1]) + 1, 0, k);
-    } else if (layer === 'back') { k.layer = 'front'; }   // 캐릭터 뒤 맨 앞 → 캐릭터 앞(가장 가까이)
+    if (r >= 0 && r < same.length - 1) swap(k, same[r + 1]);
+    else if (layer === 'back') { k.layer = 'front'; }   // 캐릭터 뒤 맨 앞 → 캐릭터 앞(가장 가까이)
   } else {
-    if (r > 0) {
-      const ki = L.indexOf(k); L.splice(ki, 1); L.splice(L.indexOf(same[r - 1]), 0, k);
-    } else if (layer === 'front') { k.layer = 'back'; }   // 캐릭터 앞 맨 뒤 → 캐릭터 뒤(가장 가까이)
+    if (r > 0) swap(k, same[r - 1]);
+    else if (layer === 'front') { k.layer = 'back'; }   // 캐릭터 앞 맨 뒤 → 캐릭터 뒤(가장 가까이)
   }
   stkNormalize(); save();
 }
@@ -750,7 +835,7 @@ function stkAnchorFor(id, x, y) {
 // 화면에 그려진 캐릭터 자리를 보고, 아직 정해지지 않은 스티커의 붙은 곳을 한 번 정해 둔다
 function stkFixAnchors() {
   let changed = false;
-  stkList().forEach(k => {
+  stkPageList().forEach(k => {
     if (k.anchor) return;
     if (!stkCharZone('.capy') && !stkCharZone('.axo')) return;
     const a = stkAnchorFor(k.id, k.x, k.y); if (!a) return;
@@ -771,7 +856,7 @@ function stkNodeHTML(k, zm) {
 }
 function stkBoardHTML(extra) {
   const zm = stkZMap();
-  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map(k => stkNodeHTML(k, zm)).join('') + (extra || '') + '</div>';
+  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkPageList().map(k => stkNodeHTML(k, zm)).join('') + (extra || '') + '</div>';
 }
 // 보드 위에서 그 스티커의 DOM 요소를 찾는다
 function stkEl(id) {
@@ -788,7 +873,7 @@ function stkApplyStyle(id) {
 // 겹침 순서(앞으로/뒤로)를 z-index로 반영한다. 층(캐릭터 앞/뒤)이 바뀌면 표시도 같이 바꾼다
 function stkApplyZ() {
   const zm = stkZMap();
-  stkList().forEach(k => {
+  stkPageList().forEach(k => {
     const el = stkEl(k.id); if (!el) return;
     el.style.zIndex = String(zm[k.id] || 150);
     el.dataset.layer = stkLayerOf(k);
@@ -1070,7 +1155,7 @@ function parent() {
       '<label class="row"><input type="checkbox" id="sSnd" style="width:auto"' + (S.settings.sound ? ' checked' : '') + '> 효과음</label>' +
       '<button id="sSave">설정 저장</button>' +
       '<button id="reDiag">진단 다시 하기 (익힌 단계 기록 초기화)</button>' +
-      '<h3 style="margin:8px 0 0">기록 백업·옮기기</h3><p class="muted" style="margin:0">기록은 이 기기에만 저장돼요. 백업 파일을 저장해 두면 다른 기기에서 불러와 이어 할 수 있어요.</p>' +
+      '<h3 style="margin:8px 0 0">기록 백업·옮기기</h3><p class="muted" style="margin:0">기록은 이 기기에만 저장돼요. 백업 파일을 저장해 두면 다른 기기에서 불러와 이어 할 수 있어요.</p><p style="margin:0;color:var(--red)">⚠️ 홈 화면 아이콘을 지우면 기록이 지워지니, 가끔 파일로 백업해 두세요.</p>' +
       '<button id="bkSave">💾 백업 파일 저장</button><button id="bkLoad">📂 백업 파일 불러오기</button>' +
       '<input type="file" id="bkFile" accept=".json,application/json" hidden><p class="muted" id="bkMsg" style="margin:0" aria-live="polite"></p>' +
       '<details><summary>글로 복사·붙여 넣기 (보조)</summary><p class="muted">파일을 쓸 수 없을 때만 써요. 아래 글을 복사해 다른 기기에 붙여 넣어도 돼요.</p><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button id="cp">복사</button><button id="imp">붙여 넣은 기록 불러오기</button></div></details>' +
@@ -1177,5 +1262,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|c
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });
 }
 window.__app = { get S() { return S; }, get session() { return session; }, go, E };
+stkPagesCheck();
 go('home');
 })();

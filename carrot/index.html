@@ -6,19 +6,19 @@
 <title>콩이 연산</title>
 <meta name="claude:search" content="초등 1학년부터 쓰는 하루 10분 연산 연습 웹앱. 아기돼지 콩이와 토끼 깡총이, 당근 모으기. 진단으로 시작 단계를 정하고 학년이 오르면 단계도 올라감.">
 <meta name="theme-color" content="#ff8fae">
+<meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=20">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=20">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=20">
+<link rel="manifest" href="manifest.webmanifest?v=21">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=21">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=21">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
-:root{color-scheme:light dark;
- --bg:light-dark(#fff4f0,#2a2130);--card:light-dark(#ffffff,#3a2c40);--ink:light-dark(#4a2530,#fdeef2);--soft:light-dark(#8a5a66,#e6c9d3);
- --water:#ff8fae;--water2:light-dark(#d8f2c6,#2f4a30);--ban:#ffb347;--brown:#b07a47;--red:#e8483b;--pink:#f7a8c4;--line:light-dark(#f3d3da,#5a4060)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;
+ --bg:#fff4f0;--card:#ffffff;--ink:#4a2530;--soft:#8a5a66;
+ --water:#ff8fae;--water2:#d8f2c6;--ban:#ffb347;--brown:#b07a47;--red:#e8483b;--pink:#f7a8c4;--line:#f3d3da}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;touch-action:manipulation}
 button,input,select,textarea,a{touch-action:manipulation}
@@ -47,6 +47,28 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .stack{display:grid;gap:12px}
 /* 홈 */
 .scene{position:relative;background:linear-gradient(var(--bg) 0 46%,var(--water2) 46%);border-radius:0 0 36px 36px;padding:12px 16px 0;overflow:hidden}
+.scene.pg1{background:linear-gradient(#ffe9f1 0 46%,#cdeeb0 46%)}
+.scene.pg1 .pool{background:#ffb3c8}
+.scene.pg1::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:
+ radial-gradient(circle at 11% 84%,#ff5c7a 0 1.8%,transparent 2.1%),
+ radial-gradient(circle at 19% 92%,#fff 0 1.5%,transparent 1.8%),
+ radial-gradient(circle at 85% 86%,#ff5c7a 0 1.8%,transparent 2.1%),
+ radial-gradient(circle at 74% 93%,#fff 0 1.5%,transparent 1.8%),
+ radial-gradient(circle at 50% 10%,#fffdf2 0 5%,transparent 5.6%)}
+.scene.pg2{background:linear-gradient(#dff2ff 0 46%,#f3e6ff 46%)}
+.scene.pg2 .pool{background:#a9d6ff}
+.scene.pg2::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:
+ radial-gradient(circle at 50% 108%,transparent 0 26%,#ffb3c8 26% 28.5%,#fff2a8 28.5% 31%,#cdeeb0 31% 33.5%,#a9d6ff 33.5% 36%,transparent 36%),
+ radial-gradient(circle at 18% 22%,#fff 0 5.5%,transparent 6%),
+ radial-gradient(circle at 82% 16%,#fff 0 4.5%,transparent 5%)}
+/* 꾸미기 페이지 전환 (캐릭터를 가리지 않게 스티커판 바로 위에 둔다) */
+.pagebar{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px 6px}
+.pagebar button{border:0;background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line);border-radius:99px;min-height:34px;padding:3px 12px;font-family:Jua,sans-serif;font-size:15px;line-height:1.25}
+.pagebar .pgname{max-width:66vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pagebar .pgarr{padding:3px 10px;font-size:14px}
+.pagebar .pgarr.off{opacity:.45}
+.pagebar .pgno{font-size:12px;opacity:.7;margin-left:5px}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(43,26,15,.93);color:#fff;padding:10px 16px;border-radius:14px;font-size:15px;z-index:9999;max-width:88vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .scene .pool{position:absolute;left:-10%;right:-10%;bottom:-30px;height:90px;background:var(--water);border-radius:50%;opacity:.35}
 .scene .chars{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:4px;height:min(52vw,250px)}
 .capy{width:min(58vw,270px);height:auto}
@@ -198,7 +220,7 @@ button:active{transform:translateY(2px) scale(.95)}
 .trybar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 3px 0 var(--line);animation:enter .35s var(--spring)}
 .trybar button{min-height:42px;font-size:17px;white-space:nowrap}
 .dex{display:grid;gap:4px;font-size:15px}
-.box{display:flex;align-items:center;gap:12px;text-align:left;background:linear-gradient(135deg,light-dark(#fff3c4,#3d4a2a),light-dark(#ffd6e7,#4a2f42));width:100%}
+.box{display:flex;align-items:center;gap:12px;text-align:left;background:linear-gradient(135deg,#fff3c4,#ffd6e7);width:100%}
 .box small{display:block;font-size:13px;color:var(--soft)}
 .box .gift{font-size:34px;animation:wiggle 2.2s ease-in-out infinite}
 .box.off{background:var(--card)}.box.off .gift{animation:none;filter:grayscale(.6)}
@@ -212,16 +234,16 @@ button:active{transform:translateY(2px) scale(.95)}
 .card.item{position:relative;padding:10px 6px 8px;border:3px solid transparent;font-size:14px;min-height:0;gap:4px}
 .card.item b{font-size:15px;line-height:1.2}
 .card.item .price{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:2px}
-.card.item.on{border-color:var(--water);background:light-dark(#ffeef3,#4a3050)}
+.card.item.on{border-color:var(--water);background:#ffeef3}
 .card.item.trying{border-color:var(--ban);transform:translateY(-3px)}
 .card.item.lock svg{filter:grayscale(1) opacity(.45)}
-.card.item.legend{background:linear-gradient(160deg,var(--card) 60%,light-dark(#efe6ff,#3a2f5e))}
-.card.item.special{background:linear-gradient(160deg,var(--card) 60%,light-dark(#fff2c4,#4a4220))}
+.card.item.legend{background:linear-gradient(160deg,var(--card) 60%,#efe6ff)}
+.card.item.special{background:linear-gradient(160deg,var(--card) 60%,#fff2c4)}
 .rar{display:inline-block;font-size:11px;border-radius:8px;padding:1px 7px;color:#fff;font-family:"Gowun Dodum",sans-serif}
 .card.item .rar{position:absolute;top:6px;left:6px;z-index:1}
 .rar.common{background:#7cbf88}.rar.rare{background:#4aa8d8}.rar.legend{background:#8a63e8}.rar.special{background:#e0a800}
 .dot{display:inline-block;background:var(--red);color:#fff;font-size:12px;border-radius:99px;padding:0 6px;vertical-align:middle;animation:bump 1.4s ease-in-out infinite}
-.goal{display:grid;gap:6px;width:100%;font-size:16px;background:light-dark(#fff8e1,#4a3050);text-align:left}
+.goal{display:grid;gap:6px;width:100%;font-size:16px;background:#fff8e1;text-align:left}
 .goal .meter{display:block}
 @media (max-width:360px){.shop{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* ---------- 스티커 꾸미기 ---------- */
@@ -243,7 +265,7 @@ button:active{transform:translateY(2px) scale(.95)}
 .stk.sel{outline:3px dashed var(--water);outline-offset:5px;border-radius:12px}
 .stkx{position:absolute!important;right:-16px;top:-16px;width:32px;height:32px;min-height:0;min-width:0;padding:0;border-radius:99px;background:var(--red);color:#fff;font-size:16px;line-height:32px;text-align:center;box-shadow:0 2px 6px #0004;z-index:5;font-family:Jua,sans-serif}
 /* 스티커 꾸미기 버튼은 캐릭터를 가리지 않도록 장면(.scene) 밖, 메뉴 안에 둔다 */
-.stkbtn{width:100%;min-height:46px;font-size:17px;padding:8px 16px;border-radius:16px;background:light-dark(#ffeef3,#3b2b35);color:var(--ink);box-shadow:0 3px 0 var(--line);font-family:Jua,sans-serif}
+.stkbtn{width:100%;min-height:46px;font-size:17px;padding:8px 16px;border-radius:16px;background:#ffeef3;color:var(--ink);box-shadow:0 3px 0 var(--line);font-family:Jua,sans-serif}
 .scene.editing .chars .capy,.scene.editing .chars .axo{animation:none}
 .scene.editing .stk .stkmv{animation:none}
 .scene.editing .chars{opacity:.98;pointer-events:none}
@@ -255,7 +277,7 @@ button:active{transform:translateY(2px) scale(.95)}
 .stklist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:38vh;overflow-y:auto;overscroll-behavior:contain;padding:2px}
 .stkcell{display:grid;gap:2px;justify-items:center;padding:6px 3px;font-size:11.5px;line-height:1.15;border-radius:14px;border:2.5px solid transparent;background:var(--card);box-shadow:0 2px 0 var(--line);min-height:0;font-family:"Gowun Dodum",sans-serif;color:var(--ink)}
 .stkcell .stkpic{height:40px;width:auto;max-width:100%}
-.stkcell.on{border-color:var(--water);background:light-dark(#ffeef3,#4a3050)}
+.stkcell.on{border-color:var(--water);background:#ffeef3}
 .stkcell.try{border-color:var(--ban);transform:translateY(-2px)}
 .stkcell span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stkcard{display:flex;align-items:center;justify-content:center;width:100%;height:64px}
@@ -287,14 +309,16 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=20"></script>
-<script src="art.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="engine.js?v=21"></script>
+<script src="art.js?v=21"></script>
+<script src="app.js?v=21"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';
 let bgmOn=true;
 try{bgmOn=localStorage.getItem(BGM_KEY)!='0'}catch(e){}
+// 아이폰 무음 스위치를 켜면 소리가 나지 않게 한다 (작은 서재·과학실험실과 같게)
+try{navigator.audioSession.type='ambient'}catch(e){}
 const bgm=new Audio('bgm.mp3');bgm.loop=true;bgm.volume=.25;bgm.preload='auto';
 const bgmPlay=()=>{if(!bgmOn)return;const p=bgm.play();if(p&&p.catch)p.catch(()=>{})};
 const bgmSync=()=>{document.querySelectorAll('[data-bgm]').forEach(b=>{b.textContent=bgmOn?'🎵':'🔇';const l=bgmOn?'배경음악 끄기':'배경음악 켜기';b.setAttribute('aria-label',l);b.setAttribute('aria-pressed',bgmOn?'true':'false');b.title=l;b.classList.toggle('off',!bgmOn)})};
