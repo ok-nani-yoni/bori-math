@@ -1,0 +1,777 @@
+/* 콩이의 당근 밭 연산 — 화면과 기록 (연산 온천 앱과 같은 방식, 1학년부터) */
+(function () {
+'use strict';
+const E = window.Engine, A = window.Art;
+const $app = document.getElementById('app');
+const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
+const APP_VER = '12.17-첫판';
+const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
+const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
+const DIAG_MS = 6 * 60 * 1000;
+
+// ---------- 날짜 (기기 시간 기준) ----------
+const pad2 = n => String(n).padStart(2, '0');
+const dstr = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+const today = () => dstr(new Date());
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return dstr(new Date(y, m - 1, d + n)); };
+const daysBetween = (a, b) => { const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number); return Math.round((new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1)) / 864e5); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- 저장 ----------
+function fresh() {
+  return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, bananas: 0, streak: { count: 0, last: '' },
+    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], equip: {} }, diagDone: false };
+}
+let mem = null;
+function load() {
+  try { const s = localStorage.getItem(KEY); if (s) return Object.assign(fresh(), JSON.parse(s)); } catch (e) {}
+  return mem || fresh();
+}
+let S = load();
+// 12/16: 하루 문제 수 기본값을 10으로 바꿈 (이미 쓰던 기기도 한 번만 10으로)
+if (!S.perDay10) { S.settings.perDay = 10; S.perDay10 = true; save(); }
+// 12/17: 꾸미기를 부위별로 여러 개 입을 수 있게 (예전 기록 옮기기)
+if (typeof S.items.equip === 'string') { const old = S.items.equip; S.items.equip = {}; if (old) S.items.equip[old === 'scarf' ? 'neck' : 'head'] = old; save(); }
+if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
+// 12/17: 학년 기록 (처음엔 2026학년도 1학년, 어른용 화면에서 바꿀 수 있음)
+if (!S.grade) { S.grade = { g: 1, sy: 2026 }; save(); }
+if (!S.lastGrade) { S.lastGrade = Math.max(1, Math.min(6, S.grade.g + (new Date().getMonth() >= 2 ? new Date().getFullYear() : new Date().getFullYear() - 1) - S.grade.sy)); save(); }
+function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: false, via: '', at: '' }); }
+
+// ---------- 소리 ----------
+let actx = null;
+function audio() {
+  // 창을 내렸다 올리면 휴대폰이 소리를 멈추거나 끊어 버린다: 고장 난 소리는 버리고 새로 만든다
+  if (actx && (actx.state === 'closed' || actx.state === 'interrupted')) { try { actx.close(); } catch (e) {} actx = null; }
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state !== 'running') actx.resume().catch(() => {});
+  return actx;
+}
+function wakeAudio() {
+  if (document.visibilityState !== 'visible' || !actx) return;
+  if (actx.state !== 'running') {
+    const old = actx;
+    old.resume().then(() => { if (old.state !== 'running') throw 0; }).catch(() => { if (actx === old) { try { old.close(); } catch (e) {} actx = null; } });
+  }
+}
+document.addEventListener('visibilitychange', wakeAudio);
+addEventListener('pageshow', wakeAudio);
+addEventListener('focus', wakeAudio);
+// 휴대폰은 처음 손가락으로 누를 때 소리를 깨워야 한다 (아이폰 무음 스위치도 피함)
+function unlockAudio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    const a = audio(), o = a.createOscillator(), g = a.createGain();
+    g.gain.value = 0.0001; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.02);
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', unlockAudio, { capture: true });
+document.addEventListener('touchend', unlockAudio, { capture: true });
+function tone(seq) {
+  if (!S.settings.sound) return;
+  try {
+    audio();
+    let t = actx.currentTime;
+    for (const [f, d, type] of seq) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + d);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d); t += d * .8;
+    }
+  } catch (e) {}
+}
+const sGood = () => tone([[660, .12], [880, .18]]);
+const sBad = () => tone([[300, .16, 'triangle'], [240, .22, 'triangle']]);
+const sTap = () => tone([[520, .05]]);
+const sYay = () => tone([[523, .12], [659, .12], [784, .12], [1046, .3]]);
+
+// ---------- 진도 ----------
+// ---------- 학년 (3월마다 한 학년씩 저절로 올라감) ----------
+function schoolYear(d) { d = d || new Date(); return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; } // 3월에 새 학년
+function semester(d) { d = d || new Date(); const m = d.getMonth() + 1; return m >= 3 && m <= 8 ? 1 : 2; }
+function curGrade() { const g = S.grade || { g: 1, sy: 2026 }; return Math.max(1, Math.min(6, g.g + schoolYear() - g.sy)); }
+function inRange(s) { return s.g <= curGrade(); } // 지금 학년까지 배우는 단계
+function expectedNow(s) { const g = curGrade(); return s.g < g || (s.g === g && s.sem <= semester()); } // 학교 진도로 지금쯤 배웠을 단계
+function schoolNow(s) { return s.g === curGrade() && s.sem === semester(); }
+function focusStage() {
+  for (const s of E.STAGES) if (inRange(s) && !st(s.id).mastered) return s.id;
+  for (const s of E.STAGES) if (!st(s.id).mastered) return s.id; // 학년 단계를 다 익히면 다음 학년 미리 하기
+  return E.STAGES[E.STAGES.length - 1].id;
+}
+function unlocked(id) { // 익힌 단계 + 지금 단계
+  return st(id).mastered || id === focusStage();
+}
+function recentAcc(id) { const h = st(id).hist.slice(-MASTER_N); return h.length ? h.filter(Boolean).length / h.length : null; }
+function masteryProgress(id) { const h = st(id).hist.slice(-MASTER_N); return Math.min(1, h.filter(Boolean).length / MASTER_OK); }
+function lastCheckDate() { const c = S.checks[S.checks.length - 1]; return c ? c.date : ''; }
+function weeklyDue() { const l = lastCheckDate(); return S.diagDone && l && daysBetween(l, today()) >= 7; }
+function dailyDone() { return S.sessions.some(x => x.date === today() && x.type === 'daily'); }
+function dueReviews() { const t = today(); return S.reviews.filter(r => r.due <= t); }
+
+// ---------- 문제 세트 ----------
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function buildDaily() {
+  const n = S.settings.perDay, f = focusStage();
+  const rev = shuffle(dueReviews().slice()).slice(0, Math.min(4, Math.floor(n / 4))).map(r => Object.assign({}, r.p, { review: r.id }));
+  const mastered = E.STAGES.filter(s => st(s.id).mastered).map(s => s.id);
+  const keep = mastered.length ? [0, 1].map(() => E.generate(mastered[Math.floor(Math.random() * mastered.length)])) : [];
+  const mix = shuffle(rev.concat(keep));
+  const out = [E.generate(f), E.generate(f)];
+  while (out.length + mix.length < n) out.push(E.generate(f));
+  // 지금 단계 문제 사이에 복습을 섞는다
+  mix.forEach((p, i) => out.splice(2 + i * 2, 0, p));
+  return out.slice(0, n);
+}
+function buildWeekly() {
+  const f = focusStage();
+  const mastered = E.STAGES.filter(s => st(s.id).mastered).map(s => s.id);
+  const recent = mastered.slice(-4), older = mastered.slice(0, -4);
+  const qs = [];
+  for (let i = 0; i < 4; i++) qs.push(E.generate(f));
+  for (let i = 0; i < 6; i++) if (recent.length) qs.push(E.generate(recent[i % recent.length]));
+  for (let i = 0; i < 2; i++) qs.push(E.generate((older.length ? older : recent.length ? recent : [f])[Math.floor(Math.random() * Math.max(1, (older.length ? older : recent).length))] || f));
+  return shuffle(qs);
+}
+
+// ---------- 화면 공통 ----------
+let session = null;
+function go(view, arg) {
+  if (view !== 'play') session = null;
+  window.scrollTo(0, 0);
+  ({ home, onboard, map, shop, parent, result, play })[view](arg);
+  animateIn();
+}
+// 화면이 바뀔 때 살짝 튀어 오르며 나타나기
+function animateIn() {
+  $app.classList.remove('enter'); void $app.offsetWidth; $app.classList.add('enter');
+  document.querySelectorAll('.scene').forEach(sc => {
+    if (sc.querySelector('.bub')) return;
+    let h = '';
+    for (let i = 0; i < 6; i++) h += '<i class="bub" style="left:' + (8 + i * 16 + Math.random() * 8) + '%;animation-delay:' + (i * .7).toFixed(1) + 's;width:' + (6 + i % 3 * 4) + 'px;height:' + (6 + i % 3 * 4) + 'px"></i>';
+    for (let i = 0; i < 3; i++) h += '<i class="steam" style="left:' + (15 + i * 30) + '%;animation-delay:' + (i * 1.6) + 's"></i>';
+    sc.insertAdjacentHTML('beforeend', h);
+  });
+}
+// 정답일 때 당근·별이 톡톡 터지기
+function confetti(n) {
+  const icons = ['🥕', '⭐', '✨', '💗', '🐰'];
+  for (let i = 0; i < (n || 12); i++) {
+    const el = document.createElement('div'); el.className = 'conf'; el.textContent = icons[i % icons.length];
+    const ang = Math.random() * Math.PI * 2, d = 90 + Math.random() * 110;
+    el.style.setProperty('--x', Math.cos(ang) * d + 'px'); el.style.setProperty('--y', Math.sin(ang) * d - 40 + 'px');
+    el.style.setProperty('--r', (Math.random() * 360 - 180) + 'deg'); el.style.animationDelay = Math.random() * .08 + 's';
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1200);
+  }
+}
+function closeFb(fb, then) { fb.classList.add('out'); setTimeout(() => { fb.remove(); then(); }, 230); }
+function bananaPill() { return '<span class="pill" id="banCount">' + A.banana(22) + ' ' + S.bananas + '</span>'; }
+function streakPill() { return '<span class="pill" title="연속 학습일">🔥 ' + S.streak.count + '일</span>'; }
+
+// ---------- 처음 화면 ----------
+function onboard(step) {
+  step = step || 1;
+  if (step === 1) {
+    $app.innerHTML = '<div class="scene"><div class="chars">' + A.capy() + A.axo({ cheer: true }) + '</div><div class="pool"></div></div>' +
+      '<div class="pad stack"><h1>안녕! 나는 아기돼지 콩이야</h1><p>옆에 있는 친구는 토끼 깡총이. 우리랑 같이 하루 10분씩 당근 밭에서 놀자! 문제를 맞힐 때마다 당근을 모을 수 있어.</p>' +
+      '<label class="muted" for="nm">뭐라고 불러 줄까? (이 기기에만 저장돼요)</label><input id="nm" maxlength="10" autocomplete="off" placeholder="이름이나 별명">' +
+      '<button class="main" id="next">시작하기</button></div>';
+    const nm = document.getElementById('nm');
+    nm.value = S.name || '';
+    document.getElementById('next').onclick = () => { S.name = nm.value.trim().slice(0, 10) || '친구'; save(); onboard(2); };
+    return;
+  }
+  $app.innerHTML = '<div class="pad stack" style="padding-top:28px"><div class="center">' + A.axo({ cheer: true }) + '</div>' +
+    '<h2>먼저 실력 확인을 해 볼게!</h2><p>쉬운 문제부터 조금씩 어려워져. 틀려도 괜찮아. ' + esc(S.name) + '한테 딱 맞는 곳에서 시작하려고 보는 거야.</p>' +
+    '<p class="muted">5분쯤 걸려요. 모르는 문제는 빈칸 그대로 확인을 눌러 넘어가도 돼요.</p>' +
+    '<button class="main" id="go">실력 확인 시작</button></div>';
+  document.getElementById('go').onclick = () => startDiag();
+}
+
+// ---------- 홈 ----------
+function home() {
+  if (!S.name) return onboard(1);
+  if (!S.diagDone) return onboard(2);
+  const cg = curGrade();
+  if (cg > (S.lastGrade || cg)) { S.gradeUp = cg; S.bananas += 30; S.lastGrade = cg; save(); }
+  const f = E.STAGE[focusStage()], done = dailyDone(), wk = weeklyDue();
+  const msg = done ? '오늘 몫 끝! 당근 냠냠. 더 하고 싶으면 지도에서 골라 봐.' :
+    wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
+    dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
+  $app.innerHTML = '<div class="scene"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '</div>' +
+    '<div class="bubble">' + esc(msg) + '</div>' +
+    A.props(S.items.equip) + '<div class="chars"><span class="pop">' + A.capy({ wear: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div></div>' +
+    '<div class="menu">' +
+    (S.gradeUp ? '<button class="goal" id="gup" style="background:light-dark(#e9fbf5,#1f5c57)">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 당근 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
+    '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
+    (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
+    '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게' + (shopNew() ? ' <span class="dot">N</span>' : '') + '</button></div>' +
+    goalHTML() +
+    '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>';
+  document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
+  if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
+  document.getElementById('map').onclick = () => go('map');
+  document.getElementById('shop').onclick = () => go('shop');
+  const gb = document.getElementById('goal'); if (gb) gb.onclick = () => go('shop');
+  const gu = document.getElementById('gup'); if (gu) { setTimeout(() => confetti(20), 400); gu.onclick = () => { S.gradeUp = 0; save(); home(); }; }
+  document.getElementById('parent').onclick = () => go('parent');
+}
+
+// ---------- 진단 ----------
+function startDiag() {
+  const DS = E.STAGES.filter(inRange).map(x => x.id);
+  session = { type: 'diag', ds: DS, idx: 0, si: 0, asked: 0, ok: 0, fails: 0, start: Date.now(), results: [], byStage: {}, n: DS.length * 2 };
+  session.p = E.generate(DS[0]);
+  go('play');
+}
+function diagNext(correct) {
+  const s = session, sid = s.ds[s.si];
+  s.asked++; if (correct) s.ok++;
+  // 짧은 진단: 한 문제 맞히면 통과, 틀리면 한 번 더 기회
+  const decided = correct || s.asked === 2;
+  if (decided) {
+    const pass = s.ok >= 1;
+    s.byStage[sid] = pass;
+    if (!pass) s.fails++;
+    s.si++; s.asked = 0; s.ok = 0;
+    if (s.fails >= 2 || s.si >= s.ds.length || Date.now() - s.start > DIAG_MS) return finishDiag();
+  }
+  s.p = E.generate(s.ds[s.si]);
+  s.idx++;
+  play();
+}
+function finishDiag() {
+  const s = session;
+  for (const stg of E.STAGES) {
+    if (s.byStage[stg.id] === true) { const x = st(stg.id); x.mastered = true; x.via = 'diag'; x.at = today(); x.hist = [1, 1]; }
+  }
+  const tot = s.results.length, ok = s.results.filter(r => r.ok).length, sec = s.results.reduce((a, r) => a + r.sec, 0);
+  S.checks.push({ date: today(), type: 'diag', n: tot, acc: tot ? ok / tot : 0, avgSec: tot ? sec / tot : 0, byStage: s.byStage, focus: focusStage() });
+  S.diagDone = true; save();
+  go('result', { kind: 'diag', byStage: s.byStage });
+}
+
+// ---------- 세션 ----------
+function startSession(type, list, stageId) {
+  session = { type, kind0: type, origN: list.length, list, idx: 0, n: list.length, results: [], retry: [], earned: 0, stageId, unlocked: [] };
+  session.p = list[0];
+  go('play');
+}
+
+// ---------- 풀이 화면 ----------
+let fieldsState = null, t0 = 0;
+function fieldsFor(p) {
+  if (p.kind === 'qr') return [{ k: 'q', lab: '몫', v: '' }, { k: 'r', lab: '나머지', v: '' }];
+  if (p.kind === 'frac') return [{ k: 'w', lab: '자연수', v: '' }, { k: 'n', lab: '분자', v: '' }, { k: 'd', lab: '분모', v: '' }];
+  return [{ k: 'v', lab: '', v: '' }];
+}
+function play() {
+  const s = session; if (!s) return go('home');
+  const p = s.p;
+  fieldsState = { list: fieldsFor(p), on: p.kind === 'frac' ? 1 : 0 };
+  t0 = Date.now();
+  const label = s.type === 'diag' ? '실력 확인 · 모르면 빈칸으로 확인' : s.type === 'weekly' ? '주간 점검' : s.type === 'retry' ? '다시 도전' : p.review ? '복습 문제' : E.STAGE[p.stage].name;
+  const pct = s.type === 'diag' ? Math.min(100, Math.round((Date.now() - s.start) / DIAG_MS * 100)) : Math.round(s.idx / s.n * 100);
+  const count = s.type === 'diag' ? '' : (s.idx + 1) + ' / ' + s.n;
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="그만하기">✕</button><div class="prog"><i style="width:' + pct + '%"></i></div>' + bananaPill() + '</div>' +
+    '<div class="qhead"><span>' + (window.speechSynthesis ? '<button class="spk" id="spk" aria-label="문제 읽어 주기">🔊</button>' : '') + esc(label) + '</span><span>' + count + '</span></div>' +
+    '<div class="qarea" id="qa">' + problemHTML(p) + '</div>' + keysHTML(p);
+  bindPlay(p);
+  const qa = document.getElementById('qa'); if (qa) { qa.classList.remove('enter'); void qa.offsetWidth; qa.classList.add('enter'); }
+  if (p.layout === 'v') setupCanvas();
+  renderFields();
+}
+function cells(str, w) { // 오른쪽 정렬 칸
+  const arr = String(str).split(''); const out = [];
+  for (let i = 0; i < w - arr.length; i++) out.push('<span></span>');
+  for (const c of arr) out.push(c === '.' ? '<span class="pt">.</span>' : c === '\u2008' ? '<span class="pt"></span>' : '<span>' + esc(c) + '</span>');
+  return out.join('');
+}
+function decAligned(x, fmax) { // 소수점 위치 맞추기: 오른쪽을 빈칸으로 채움
+  const s = typeof x === 'string' ? x : E.decStr(x);
+  const f = s.includes('.') ? s.split('.')[1].length : 0;
+  return { s: s.includes('.') || !fmax ? s : s + '\u2008', padR: fmax - f, hasPt: s.includes('.') };
+}
+// 1학년 문제: 가로식(□ 칸 어디든), 모으기·가르기 그림, 작은 수는 당근 그림
+function carrots(n) { let h = ''; for (let i = 0; i < n; i++) h += A.banana(26); return '<span class="cgrp">' + (n ? h : '<span class="muted">없음</span>') + '</span>'; }
+function picsHTML(p) {
+  if (!p.pics || p.a > 10 || p.b > 10) return '';
+  if (p.op === '+') return '<div class="pics">' + carrots(p.a) + '<b>+</b>' + (p.blank ? '<span class="cgrp q">?</span>' : carrots(p.b)) + '</div>';
+  // 빼기: 처음 당근에서 뺀 만큼 흐리게
+  let h = ''; for (let i = 0; i < p.a; i++) h += '<span class="' + (i >= p.a - p.b ? 'gone' : '') + '">' + A.banana(26) + '</span>';
+  return '<div class="pics"><span class="cgrp">' + h + '</span></div><p class="muted center" style="margin:0">흐린 당근 ' + p.b + '개를 먹었어요</p>';
+}
+function problemHTML(p) {
+  if (p.layout === 'e') {
+    const t = p.tok.map(x => x === '□' ? '<span class="box on" id="f0">&nbsp;</span>' : '<span>' + x + '</span>').join('');
+    return '<div class="horiz' + (p.tok.length > 5 ? ' long3' : '') + '">' + t + '</div>' + picsHTML(p);
+  }
+  if (p.layout === 'bond') {
+    const c = i => i === p.blank ? '<span class="box on" id="f0">&nbsp;</span>' : '<span class="bn">' + [p.whole, p.parts[0], p.parts[1]][i] + '</span>';
+    return '<div class="bondq"><div class="b-top">' + c(0) + '</div><svg class="b-lines" viewBox="0 0 200 50" aria-hidden="true"><path d="M100 4 L40 46 M100 4 L160 46" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg><div class="b-bot">' + c(1) + c(2) + '</div></div>' +
+      '<p class="center muted" style="margin:6px 0 0">' + (p.blank === 0 ? '두 수를 모으면 얼마일까?' : '위의 수를 두 수로 갈라 봐!') + '</p>';
+  }
+  if (p.layout === 'h') {
+    if (p.expr) return '<div class="horiz expr"><span>' + esc(p.expr) + '</span><span>=</span><span class="box on" id="f0">&nbsp;</span></div>' + (/[(×÷]/.test(p.expr) && /[+−]/.test(p.expr) ? '<p class="muted center">괄호 → 곱셈·나눗셈 → 덧셈·뺄셈 순서예요.</p>' : '');
+    const t = x => p.kind === 'dec' ? E.decStr(x) : x;
+    return '<div class="horiz"><span>' + t(p.a) + '</span><span>' + p.op + '</span><span>' + t(p.b) + '</span><span>=</span><span class="box on" id="f0">&nbsp;</span></div>';
+  }
+  if (p.kind === 'frac') {
+    const fr = (f, d) => { d = f.d || d; return (f.w || !f.n ? '<span>' + (f.w || 0) + '</span>' : '') + (f.n ? '<span class="frac"><b>' + f.n + '</b><b>' + d + '</b></span>' : ''); };
+    const left = p.b ? '<span class="mixed">' + fr(p.a, p.den) + '</span><span>' + p.op + '</span><span class="mixed">' + fr(p.b, p.den) + '</span>' : '<span class="mixed">' + fr(p.a, p.den) + '</span>';
+    return '<div class="fq">' + left + '<span>=</span>' +
+      '<span class="mixed"><span class="box" id="f0">&nbsp;</span><span class="frac fin"><b class="box" id="f1">&nbsp;</b><i class="fl"></i><b class="box" id="f2">&nbsp;</b></span></span></div>' +
+      '<p class="muted center">' + (p.simplest ? (p.b ? '' : '분자와 분모를 같은 수로 나눠요. ') + '기약분수로 써요. 가분수는 대분수로 바꿔요. 자연수가 없으면 비워 둬요.' : '자연수가 없으면 비워 둬요. 가분수로 써도 맞아요.') + '</p>';
+  }
+  if (p.op === '÷') {
+    const L = String(p.a).length;
+    return '<div class="work" id="work"><div class="long"><div class="dv">' + p.b + '</div><div><div class="vrow ans" id="qtop">' + cells('', L) + '</div><div class="bar"><div class="vrow">' + cells(p.a, L) + '</div>' +
+      '<div class="vrow"></div><div class="vrow"></div><div class="vrow"></div><div class="vrow"></div></div></div></div><canvas></canvas></div>' +
+      toolsHTML() + '<div class="fields" id="fl"></div>';
+  }
+  // 덧셈 뺄셈 곱셈 (자연수, 소수)
+  let a, b, w, rows = '';
+  if (p.kind === 'dec') {
+    const fmax = Math.max(p.a.p, p.b.p);
+    const A = decAligned(p.a, fmax), B = decAligned(p.b, fmax);
+    const ansLen = E.hundredthsStr(Math.abs(p.ans)).split('.')[0].length + fmax + 1;
+    w = Math.max(A.s.length + A.padR, B.s.length + B.padR + 1, ansLen);
+    const pr = x => cells(x.s + ' '.repeat(x.padR).replace(/ /g, ' '), w);
+    rows = '<div class="vrow carry"></div><div class="vrow">' + pr(A) + '</div><div class="vrow"><span class="op">' + p.op + '</span>' + pr(B).replace('<span></span>', '') + '</div>';
+    session.decF = fmax;
+  } else {
+    a = String(p.a); b = String(p.b);
+    w = Math.max(a.length, b.length + 1, String(p.ans).length);
+    rows = '<div class="vrow carry"></div><div class="vrow">' + cells(a, w) + '</div><div class="vrow"><span class="op">' + p.op + '</span>' + cells(b, w - 1) + '</div>';
+    if (p.op === '×' && p.b >= 10) rows += '<div class="vrow line"></div><div class="vrow"></div>';
+  }
+  session.w = w;
+  return '<div class="work" id="work">' + rows + '<div class="vrow line ans" id="ansrow">' + cells('', w) + '</div><canvas></canvas></div>' + toolsHTML();
+}
+function toolsHTML() { return '<div class="tools"><span class="muted">손가락으로 칸에 적어도 돼요</span><button id="clr">지우기</button></div>'; }
+function keysHTML(p) {
+  const k = n => '<button data-k="' + n + '">' + n + '</button>';
+  const multi = fieldsFor(p).length > 1, blank = '<button disabled aria-hidden="true"></button>';
+  return '<div class="keys">' + k(7) + k(8) + k(9) + '<button data-k="del" aria-label="지우기">⌫</button>' +
+    k(4) + k(5) + k(6) + '<button class="ok" data-k="ok">확인</button>' + k(1) + k(2) + k(3) +
+    (p.kind === 'dec' ? '<button data-k=".">.</button>' : blank) + k(0) +
+    (multi ? '<button data-k="tab" style="font-size:17px">다음 칸</button>' : blank) + '</div>';
+}
+function renderFields() {
+  const p = session.p, F = fieldsState;
+  if (p.layout === 'h' || p.layout === 'e' || p.layout === 'bond' || p.kind === 'frac') {
+    F.list.forEach((f, i) => { const el = document.getElementById('f' + i); if (el) { el.textContent = f.v || ' '; el.classList.toggle('on', i === F.on); el.onclick = () => { F.on = i; renderFields(); }; } });
+    return;
+  }
+  if (p.op === '÷') {
+    const L = String(p.a).length;
+    document.getElementById('qtop').innerHTML = cells(F.list[0].v, L);
+    document.getElementById('fl').innerHTML = F.list.map((f, i) => '<span class="lab">' + f.lab + '</span><span class="box' + (i === F.on ? ' on' : '') + '" data-i="' + i + '">' + (esc(f.v) || '&nbsp;') + '</span>').join('');
+    document.querySelectorAll('#fl .box').forEach(b => b.onclick = () => { F.on = +b.dataset.i; renderFields(); });
+    return;
+  }
+  let v = F.list[0].v;
+  if (p.kind === 'dec') { const f = v.includes('.') ? v.split('.')[1].length : 0; const padR = v.includes('.') ? session.decF - f : session.decF + 1; v = v + ' '.repeat(Math.max(0, padR)); }
+  document.getElementById('ansrow').innerHTML = cells(v || '', session.w) || '';
+}
+// 문제 읽어 주기 (글 읽기가 아직 서툰 1학년용, 기기 목소리 사용)
+function readAloud(p) {
+  try {
+    const t = E.questionText(p).replace(/□/g, ' 몇 ').replace(/\+/g, ' 더하기 ').replace(/ - /g, ' 빼기 ').replace(/=/g, ' 은 ');
+    const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = .9;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function bindPlay(p) {
+  const sp = document.getElementById('spk'); if (sp) sp.onclick = () => readAloud(p);
+  document.getElementById('quit').onclick = () => quitAsk();
+  document.querySelectorAll('.keys button[data-k]').forEach(b => b.onclick = () => key(b.dataset.k));
+  const clr = document.getElementById('clr'); if (clr) clr.onclick = () => clearCanvas();
+}
+document.addEventListener('keydown', e => {
+  if (!session || document.querySelector('.fb')) { if (e.key === 'Enter' && document.getElementById('fbNext')) document.getElementById('fbNext').click(); return; }
+  if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === '.') key('.'); else if (e.key === 'Backspace') key('del'); else if (e.key === 'Enter') key('ok'); else if (e.key === 'Tab') { e.preventDefault(); key('tab'); }
+});
+function key(k) {
+  const F = fieldsState; if (!F || !session || document.querySelector('.fb')) return;
+  const f = F.list[F.on];
+  if (k !== 'ok') sTap();
+  if (k === 'del') f.v = f.v.slice(0, -1);
+  else if (k === 'tab') F.on = (F.on + 1) % F.list.length;
+  else if (k === 'ok') return submit();
+  else if (k === '.') { if (!f.v.includes('.')) f.v = (f.v || '0') + '.'; }
+  else if (f.v.length < 7) f.v = (f.v === '0' ? '' : f.v) + k;
+  renderFields();
+}
+function response() {
+  const p = session.p, F = fieldsState.list, num = s => s === '' ? null : Number(s);
+  if (p.kind === 'qr') return { q: num(F[0].v), r: num(F[1].v) };
+  if (p.kind === 'frac') return { w: num(F[0].v) || 0, n: num(F[1].v) || 0, d: num(F[2].v) || 0 };
+  if (p.kind === 'dec') return { s: F[0].v };
+  return { v: num(F[0].v) };
+}
+function empty() { return fieldsState.list.every(f => f.v === ''); }
+function submit() {
+  const s = session, p = s.p;
+  if (empty() && s.type !== 'diag') return; // 빈칸으로 제출 방지 (진단에서는 '모르겠어요'로 넘어갈 수 있음)
+  const r = response(), ok = E.isCorrect(p, r), tag = ok ? null : (empty() ? 'skip' : E.classify(p, r));
+  const sec = Math.round((Date.now() - t0) / 100) / 10;
+  s.results.push({ ok, sec, tag, stage: p.stage });
+  S.log.push({ d: today(), st: p.stage, ok, sec: Math.min(sec, 300), tag, src: s.type, q: E.questionText(p) });
+  if (S.log.length > 4000) S.log = S.log.slice(-4000);
+  if (s.type === 'diag') { save(); if (ok) { sGood(); confetti(6); } else if (!empty()) sBad(); return diagNext(ok); }
+  if (s.type === 'daily' || s.type === 'practice' || s.type === 'retry') {
+    if (!p.review && s.type !== 'retry') { const x = st(p.stage); x.hist.push(ok ? 1 : 0); if (x.hist.length > 30) x.hist = x.hist.slice(-30); checkMastery(p.stage); }
+    if (p.review) updateReview(p.review, ok);
+    else if (!ok) addReview(p);
+  } else if (s.type === 'weekly' && !ok) addReview(p);
+  if (s.type === 'weekly') { if (ok) { S.bananas++; s.earned++; } save(); return next(); }
+  if (ok) { if (s.type !== 'retry') { S.bananas++; s.earned++; } save(); sGood(); flyBanana(); showGood(); }
+  else { if (s.type !== 'retry' && s.retry.length < 3) s.retry.push(stripReview(p)); save(); sBad(); showBad(p, tag); }
+}
+function stripReview(p) { const q = Object.assign({}, p); delete q.review; return q; }
+function checkMastery(id) {
+  const x = st(id); if (x.mastered) return;
+  const h = x.hist.slice(-MASTER_N);
+  if (h.length >= MASTER_N && h.filter(Boolean).length >= MASTER_OK) { x.mastered = true; x.via = 'practice'; x.at = today(); session.unlocked.push(id); S.bananas += 10; }
+}
+function addReview(p) {
+  const q = E.questionText(p);
+  if (S.reviews.some(r => r.q === q)) return;
+  S.reviews.push({ id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), q, p: stripReview(p), box: 0, due: addDays(today(), 1) });
+  if (S.reviews.length > 60) S.reviews = S.reviews.slice(-60);
+}
+function updateReview(id, ok) {
+  const r = S.reviews.find(x => x.id === id); if (!r) return;
+  if (ok) { r.box++; if (r.box >= INTERVALS.length) S.reviews = S.reviews.filter(x => x !== r); else r.due = addDays(today(), INTERVALS[r.box]); }
+  else { r.box = 0; r.due = addDays(today(), 1); }
+}
+const CHEERS = ['좋아! 당근 하나 더!', '정답! 콩이가 꿀꿀 신났어!', '와, 척척이다!', '맞았어! 깡총이가 깡충깡충 뛰어!', '최고야!'];
+function showGood() {
+  const fb = document.createElement('div'); fb.className = 'fb good';
+  fb.innerHTML = '<div class="who">' + A.capy({ wear: S.items.equip, mood: 'happy' }) + '<div class="ans">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div>';
+  document.body.appendChild(fb); confetti(14);
+  const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('glow');
+  setTimeout(() => closeFb(fb, next), 1000);
+}
+function showBad(p, tag) {
+  const T = E.TAGS[tag] || E.TAGS.slip;
+  const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('shake');
+  const fb = document.createElement('div'); fb.className = 'fb';
+  fb.innerHTML = '<div class="who">' + A.axo({ cheer: true }) + '<div><div class="muted">정답은</div><div class="ans">' + esc(E.solvedText(p)) + '</div></div></div>' +
+    '<p><span class="tag">' + esc(T.label) + '</span> ' + esc(T.tip) + '</p><p class="muted">깡총이: 괜찮아! 이 문제는 이따가 한 번 더 나올 거야.</p>' +
+    '<button class="main" id="fbNext" style="width:100%">알겠어!</button>';
+  document.body.appendChild(fb);
+  document.getElementById('fbNext').onclick = () => closeFb(fb, next);
+}
+function flyBanana() {
+  const tgt = document.getElementById('banCount'); if (!tgt) return;
+  const r = tgt.getBoundingClientRect(), el = document.createElement('div');
+  el.className = 'fly'; el.innerHTML = A.banana(48);
+  const x = innerWidth / 2 - 24, y = innerHeight / 2 - 24;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.style.setProperty('--dx', (r.left - x) + 'px'); el.style.setProperty('--dy', (r.top - y) + 'px');
+  document.body.appendChild(el); setTimeout(() => el.remove(), 850);
+  setTimeout(() => { tgt.innerHTML = A.banana(22) + ' ' + S.bananas; tgt.classList.remove('bump'); void tgt.offsetWidth; tgt.classList.add('bump'); }, 700);
+}
+function next() {
+  const s = session;
+  s.idx++;
+  if (s.idx < s.list.length) { s.p = s.list[s.idx]; return play(); }
+  if (s.retry.length && s.type !== 'retry' && s.type !== 'weekly') { // 틀린 문제 다시 도전
+    s.type = 'retry'; s.list = s.list.concat(s.retry); s.n = s.list.length; s.retry = []; s.p = s.list[s.idx]; return play();
+  }
+  finishSession();
+}
+function finishSession() {
+  const s = session;
+  const res = s.results.slice(0, s.origN); // 다시 도전 문제는 점수에서 뺀다
+  const kind = s.kind0;
+  const tot = res.length, ok = res.filter(r => r.ok).length, sec = res.reduce((a, r) => a + r.sec, 0);
+  const tags = {}; res.forEach(r => { if (r.tag) tags[r.tag] = (tags[r.tag] || 0) + 1; });
+  let streakUp = false;
+  if (kind === 'daily' || kind === 'practice') {
+    S.sessions.push({ date: today(), type: kind === 'daily' && !dailyDone() ? 'daily' : 'extra', n: tot, ok, avgSec: tot ? sec / tot : 0, stage: s.stageId || focusStage(), tags });
+    if (S.streak.last !== today()) {
+      S.streak.count = S.streak.last === addDays(today(), -1) ? S.streak.count + 1 : 1; S.streak.last = today(); S.bestStreak = Math.max(S.bestStreak || 0, S.streak.count); streakUp = true; S.bananas += 5; s.earned += 5;
+    }
+  }
+  if (kind === 'weekly') S.checks.push({ date: today(), type: 'weekly', n: tot, acc: tot ? ok / tot : 0, avgSec: tot ? sec / tot : 0, focus: focusStage(), tags });
+  save();
+  go('result', { kind, tot, ok, earned: s.earned, unlocked: s.unlocked, streakUp, avg: tot ? sec / tot : 0 });
+}
+function quitAsk() {
+  if (document.querySelector('.fb')) return;
+  const fb = document.createElement('div'); fb.className = 'fb';
+  fb.innerHTML = '<div class="who">' + A.axo() + '<div class="ans" style="font-size:22px">여기서 그만할까? 푼 문제는 기록돼.</div></div><div class="row" style="margin-top:12px"><button class="grow" id="no">계속하기</button><button class="grow main" id="yes">그만하기</button></div>';
+  document.body.appendChild(fb);
+  document.getElementById('no').onclick = () => fb.remove();
+  document.getElementById('yes').onclick = () => { fb.remove(); if (session && session.type === 'diag') { finishDiag(); } else { save(); go('home'); } };
+}
+
+// ---------- 세로셈 연습칸 (손가락으로 쓰기) ----------
+let cv = null, cx = null, drawing = false;
+function setupCanvas() {
+  const work = document.getElementById('work'); if (!work) return;
+  cv = work.querySelector('canvas'); cx = cv.getContext('2d');
+  // 칸 크기를 화면에 맞춰 키운다 (휴대폰에서 손가락으로 쓰기 쉽게)
+  const sizeCells = () => {
+    let cols = 0; work.querySelectorAll('.vrow').forEach(r => { cols = Math.max(cols, r.querySelectorAll('span').length); });
+    const dv = work.querySelector('.dv'); if (dv) cols += dv.textContent.length * 0.8 + 0.4;
+    work.style.setProperty('--cw', '44px');
+    const byW = (work.clientWidth - 28) / (cols + 0.5);
+    const units = (work.offsetHeight - 20) / 44;
+    let other = 40; ['.top', '.qhead', '.tools', '.keys', '#fl'].forEach(q => { const el = document.querySelector(q); if (el) other += el.offsetHeight; });
+    const byH = (innerHeight - other) / units;
+    const cw = Math.floor(Math.max(44, Math.min(byW, Math.max(byH, 56), 84)));
+    work.style.setProperty('--cw', cw + 'px');
+    return cw;
+  };
+  const fit = () => { const cw = sizeCells(); const r = work.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineWidth = Math.max(3.2, cw / 13); cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#e8483b'; };
+  fit();
+  onresize = () => { if (document.body.contains(work)) fit(); };
+  const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.onpointerdown = e => { drawing = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + .1, y + .1); cx.stroke(); };
+  cv.onpointermove = e => { if (!drawing) return; const [x, y] = pt(e); cx.lineTo(x, y); cx.stroke(); };
+  cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
+}
+function clearCanvas() { if (cv && cx) cx.clearRect(0, 0, cv.width, cv.height); }
+
+// ---------- 결과 ----------
+function result(o) {
+  if (o.kind === 'diag') {
+    const f = E.STAGE[focusStage()];
+    const passed = E.STAGES.filter(s => o.byStage[s.id] === true).length;
+    $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center">' + A.capy({ mood: 'happy' }) + '</div>' +
+      '<h2>실력 확인 끝! 수고했어</h2><p>' + passed + '개 단계는 벌써 잘해서 건너뛸게. 오늘부터 <b>' + esc(f.name) + '</b>부터 시작하자!</p>' +
+      '<div class="card">' + E.STAGES.filter(inRange).map(s => '<div class="row" style="justify-content:space-between"><span>' + esc(s.name) + '</span><span class="muted">' + (o.byStage[s.id] === true ? '통과' : o.byStage[s.id] === false ? '여기부터 연습' : '아직 안 봄') + '</span></div>').join('') + '</div>' +
+      '<button class="main" id="h">좋아!</button></div>';
+    document.getElementById('h').onclick = () => go('home');
+    return;
+  }
+  const pct = o.tot ? Math.round(o.ok / o.tot * 100) : 0;
+  const un = (o.unlocked || []).map(id => E.STAGE[id].name);
+  const f = E.STAGE[focusStage()];
+  $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center pop">' + A.capy({ wear: S.items.equip, mood: 'happy' }) + '</div>' +
+    '<h2 class="center">' + (o.kind === 'weekly' ? '주간 점검 끝!' : '오늘 몫 완료!') + '</h2>' +
+    '<div class="kpis"><div><b>' + o.ok + '/' + o.tot + '</b>맞힘</div><div><b>' + (o.earned || 0) + '</b>당근</div><div><b>' + S.streak.count + '일</b>연속</div></div>' +
+    (un.length ? '<div class="card center"><h3>새 단계 열림!</h3><p>' + un.map(esc).join(', ') + ' 익힘 완료. 보너스 당근 10개!</p></div>' : '') +
+    (o.kind !== 'weekly' ? '<div class="card"><div class="muted">' + esc(f.name) + ' 익히기</div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="margin-top:4px">최근 10문제 중 9문제를 맞히면 다음 단계가 열려요.</div></div>' : '') +
+    '<p class="center">' + (pct >= 90 ? '완벽에 가까워! 콩이가 당근 파티를 열었어.' : pct >= 70 ? '잘했어! 헷갈린 건 깡총이가 내일 다시 가져올게.' : '오늘도 끝까지 했다는 게 제일 멋져. 내일 또 하자!') + '</p>' +
+    '<button class="main" id="h">홈으로</button></div>';
+  if (un.length || pct >= 90) { sYay(); setTimeout(() => confetti(24), 300); }
+  const gotSp = grantSpecials(); if (gotSp.length) setTimeout(() => celebrate(gotSp[0], '특별 선물을 받았어!'), 900);
+  document.getElementById('h').onclick = () => go('home');
+}
+
+// ---------- 단계 지도 ----------
+function map() {
+  const f = focusStage();
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">단계 지도</h2>' + bananaPill() + '</div>' +
+    '<p class="pad muted" style="margin:0;padding-top:0">지금 ' + curGrade() + '학년 ' + semester() + '학기예요. 익힌 단계와 지금 단계는 눌러서 따로 연습할 수 있어요.</p>' +
+    '<div class="path">' + E.STAGES.map((s, i) => {
+      const x = st(s.id), cls = x.mastered ? 'ok' : s.id === f ? 'cur' : 'lock', future = !inRange(s);
+      return '<button class="stone ' + cls + '" data-id="' + s.id + '"><span class="n">' + (x.mastered ? '★' : i + 1) + '</span><span class="grow">' + esc(s.name) +
+        '<small>' + s.grade + ' ' + s.sem + '학기' + (s.id === f ? ' · 지금 여기!' : schoolNow(s) ? ' · 학교에서 지금 배워요' : future && !x.mastered ? ' · ' + s.g + '학년이 되면 열려요' : '') + '</small>' + (s.id === f ? '<span class="meter"><i style="width:' + Math.round(masteryProgress(s.id) * 100) + '%"></i></span>' : '') + '</span></button>';
+    }).join('') + '</div>';
+  document.getElementById('back').onclick = () => go('home');
+  document.querySelectorAll('.stone').forEach(b => b.onclick = () => {
+    const id = b.dataset.id;
+    if (!unlocked(id)) { const sg = E.STAGE[id]; b.querySelector('small').textContent = inRange(sg) ? '앞 단계를 먼저 익히면 열려요' : sg.g + '학년이 되면 열려요. 지금 학년 단계를 다 익히면 미리 할 수 있어요'; return; }
+    const list = []; for (let i = 0; i < S.settings.perDay; i++) list.push(E.generate(id));
+    startSession('practice', list, id);
+  });
+}
+
+// ---------- 꾸미기 가게 ----------
+function masteredCount() { return E.STAGES.filter(x => st(x.id).mastered).length; }
+function needMet(it) { if (!it.need) return true; if (it.need.streak) return (S.bestStreak || 0) >= it.need.streak; if (it.need.mastered) return masteredCount() >= it.need.mastered; return false; }
+function needProgress(it) { return it.need.streak ? Math.min(S.bestStreak || 0, it.need.streak) + ' / ' + it.need.streak + '일' : Math.min(masteredCount(), it.need.mastered) + ' / ' + it.need.mastered + '단계'; }
+// 조건을 채운 특별 아이템은 저절로 받기
+function grantSpecials() { const got = []; A.SHOP.forEach(it => { if (it.need && needMet(it) && !S.items.owned.includes(it.id)) { S.items.owned.push(it.id); got.push(it); } }); if (got.length) save(); return got; }
+function shopNew() { return A.SHOP.some(it => !it.need && !S.items.owned.includes(it.id) && S.bananas >= it.price) || boxReady(); }
+function nextGoal() { return A.SHOP.filter(it => !it.need && !S.items.owned.includes(it.id) && it.price > S.bananas).sort((a, b) => a.price - b.price)[0]; }
+function goalHTML() {
+  const can = A.SHOP.filter(it => !it.need && !S.items.owned.includes(it.id) && S.bananas >= it.price);
+  if (can.length) return '<button class="goal" id="goal">🛍️ 지금 살 수 있는 꾸미기가 ' + can.length + '개 있어!</button>';
+  const g = nextGoal(); if (!g) return '';
+  const pct = Math.round(S.bananas / g.price * 100);
+  return '<button class="goal" id="goal"><span>다음 목표: <b>' + esc(g.name) + '</b>까지 ' + A.banana(16) + ' ' + (g.price - S.bananas) + '개</span><span class="meter"><i style="width:' + pct + '%"></i></span></button>';
+}
+const BOX_PRICE = 30;
+function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
+function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
+let shopTab = 'all', tryId = '';
+function shop() {
+  const got = grantSpecials();
+  const own = S.items.owned, eq = S.items.equip;
+  const wear = Object.assign({}, eq); let tryIt = null;
+  if (tryId) { tryIt = A.SHOP.find(x => x.id === tryId); if (tryIt) wear[tryIt.slot] = tryIt.id; }
+  const total = A.SHOP.length, have = A.SHOP.filter(it => own.includes(it.id)).length;
+  const list = A.SHOP.filter(it => shopTab === 'all' || it.slot === shopTab);
+  const boxOk = S.lastBox !== today() && boxPool().length > 0;
+  let tryBar = '';
+  if (tryIt) {
+    const mine = own.includes(tryIt.id), [rc, rn] = A.rarity(tryIt);
+    tryBar = '<div class="trybar"><span><span class="rar ' + rc + '">' + rn + '</span> <b>' + esc(tryIt.name) + '</b> ' + (mine ? '' : '입어 보는 중') + '</span>' +
+      (mine ? '<button class="main" data-eq="' + tryIt.id + '">' + (eq[tryIt.slot] === tryIt.id ? '벗기' : '입기') + '</button>' :
+        tryIt.need ? '<span class="muted">' + esc(tryIt.hint) + ' (' + needProgress(tryIt) + ')</span>' :
+          '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
+  }
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
+    '<div class="scene mini">' + A.props(wear) + '<div class="chars"><span class="pop" id="dress">' + A.capy({ wear, mood: 'happy' }) + '</span></div><div class="pool"></div></div>' +
+    '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
+    '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
+    '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
+      (boxOk ? '하루 한 번! 아직 없는 꾸미기 하나가 나와요' : boxPool().length ? '오늘은 열었어요. 내일 또 만나요!' : '상자에 넣을 꾸미기를 다 모았어요!') + '</small></span>' + (boxOk ? '<span>' + A.banana(18) + ' ' + BOX_PRICE + '</span>' : '') + '</button>' +
+    '<div class="tabs">' + [['all', '전체']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
+    '<div class="shop">' + list.map(it => {
+      const mine = own.includes(it.id), on = eq[it.slot] === it.id, [rc, rn] = A.rarity(it), lock = it.need && !mine;
+      const pic = it.slot === 'bg' ? '<div class="propbox">' + A.prop(it.id, true) + '</div>' : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy', view: A.VIEW[it.slot] });
+      return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' +
+        '<span class="rar ' + rc + '">' + rn + '</span>' + pic + '<b class="jua">' + esc(it.name) + '</b>' +
+        '<span class="price">' + (on ? '입는 중 ✓' : mine ? '가지고 있어요' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
+    }).join('') + '</div>';
+  document.getElementById('back').onclick = () => { tryId = ''; go('home'); };
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; shop(); });
+  document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
+    const it = A.SHOP.find(x => x.id === b.dataset.try);
+    if (own.includes(it.id) && tryId === it.id) { toggleEquip(it); return; }
+    tryId = it.id; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(A.SHOP.find(x => x.id === b.dataset.buy)));
+  document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => toggleEquip(A.SHOP.find(x => x.id === b.dataset.eq)));
+  document.getElementById('box').onclick = openBox;
+  if (got.length) setTimeout(() => celebrate(got[0], '특별 선물을 받았어!'), 300);
+}
+function toggleEquip(it) { const eq = S.items.equip; if (eq[it.slot] === it.id) delete eq[it.slot]; else eq[it.slot] = it.id; save(); sTap(); shop(); }
+function buy(it) {
+  if (!it || it.need || S.items.owned.includes(it.id) || S.bananas < it.price) return;
+  S.bananas -= it.price; S.items.owned.push(it.id); S.items.equip[it.slot] = it.id; tryId = it.id; save();
+  shop(); celebrate(it, '새 꾸미기를 샀어!');
+}
+function openBox() {
+  const pool = boxPool(); if (!pool.length || S.lastBox === today() || S.bananas < BOX_PRICE) return;
+  S.bananas -= BOX_PRICE; S.lastBox = today();
+  const it = pool[Math.floor(Math.random() * pool.length)];
+  S.items.owned.push(it.id); save();
+  const b = document.getElementById('box'); b.classList.add('shakebox'); sTap();
+  setTimeout(() => { tryId = it.id; shop(); celebrate(it, '상자에서 나왔어!'); }, 900);
+}
+function celebrate(it, title) {
+  sYay(); confetti(22);
+  const fb = document.createElement('div'); fb.className = 'fb good';
+  const pic = it.slot === 'bg' ? '<div class="propbox" style="width:110px">' + A.prop(it.id, true) + '</div>' : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy' });
+  const [rc, rn] = A.rarity(it);
+  fb.innerHTML = '<div class="who">' + pic + '<div><div class="muted">' + esc(title) + '</div><div class="ans">' + esc(it.name) + '</div><span class="rar ' + rc + '">' + rn + '</span></div></div>' +
+    '<button class="main" id="fbNext" style="width:100%;margin-top:12px">' + (S.items.equip[it.slot] === it.id ? '좋아!' : '바로 입어 볼래!') + '</button>';
+  document.body.appendChild(fb);
+  document.getElementById('fbNext').onclick = () => { if (S.items.equip[it.slot] !== it.id) { S.items.equip[it.slot] = it.id; save(); } closeFb(fb, shop); };
+}
+
+// ---------- 어른용 화면 ----------
+let parentOpen = false;
+function parent() {
+  if (!parentOpen) return pinGate();
+  const log = S.log.filter(l => l.src !== 'diag');
+  const since = addDays(today(), -30), last30 = log.filter(l => l.d >= since);
+  const tagCount = {}; last30.forEach(l => { if (l.tag && l.tag !== 'skip') tagCount[l.tag] = (tagCount[l.tag] || 0) + 1; });
+  const tagRows = Object.entries(tagCount).sort((a, b) => b[1] - a[1]);
+  const maxTag = Math.max(1, ...tagRows.map(t => t[1]));
+  const wk = addDays(today(), -6), thisWeek = log.filter(l => l.d >= wk);
+  const wAcc = thisWeek.length ? Math.round(thisWeek.filter(l => l.ok).length / thisWeek.length * 100) : null;
+  const days = []; for (let i = 13; i >= 0; i--) { const d = addDays(today(), -i), L = log.filter(l => l.d === d); days.push({ d, n: L.length, acc: L.length ? L.filter(l => l.ok).length / L.length : 0, sec: L.length ? L.reduce((a, l) => a + l.sec, 0) / L.length : 0 }); }
+  const f = focusStage();
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">어른용 화면</h2></div><div class="pad stack" style="padding-top:0">' +
+    '<div class="kpis"><div><b>' + S.streak.count + '일</b>연속 학습</div><div><b>' + (wAcc === null ? '-' : wAcc + '%') + '</b>최근 7일 정확도</div><div><b>' + thisWeek.length + '</b>최근 7일 문제</div></div>' +
+    '<div class="card"><h3 style="margin-top:0">점검 추이 (진단·주간 점검)</h3>' + checkChart() + '<p class="muted">파란 선: 정확도, 노란 선: 한 문제 평균 시간(초). 주간 점검은 지난 점검 7일 뒤부터 홈에 나타나요.</p></div>' +
+    '<div class="card"><h3 style="margin-top:0">최근 14일</h3><div class="bars">' + days.map(x => '<div class="bar-row"><span>' + x.d.slice(5).replace('-', '/') + '</span><span class="t"><i style="width:' + Math.round(x.acc * 100) + '%"></i></span><span>' + (x.n ? x.n + '문제' : '-') + '</span></div>').join('') + '</div><p class="muted">막대 길이는 그날 정확도예요.</p></div>' +
+    '<div class="card"><h3 style="margin-top:0">자주 하는 실수 (최근 30일)</h3>' + (tagRows.length ? '<div class="bars">' + tagRows.map(([t, n]) => '<div class="bar-row" style="grid-template-columns:9em minmax(0,1fr) 2.5em"><span>' + esc(E.TAGS[t].label) + '</span><span class="t"><i class="r" style="width:' + Math.round(n / maxTag * 100) + '%"></i></span><span>' + n + '번</span></div>').join('') + '</div>' +
+      '<p class="muted">가장 많은 실수: ' + esc(E.TAGS[tagRows[0][0]].label) + '. 도와줄 말: ' + esc(E.TAGS[tagRows[0][0]].tip) + '</p>' : '<p class="muted">아직 기록이 없어요.</p>') + '</div>' +
+    gradeCard() +
+    '<div class="card"><h3 style="margin-top:0">단계와 교육과정 성취기준</h3><p class="muted">2022 개정 교육과정(교육부 고시 제2022-33호). 지금 단계: ' + esc(E.STAGE[f].name) + '. 복습 대기 ' + S.reviews.length + '문제.</p><div style="overflow-x:auto"><table><thead><tr><th>단계</th><th>성취기준</th><th>상태</th></tr></thead><tbody>' +
+      E.STAGES.map(s => { const x = st(s.id), a = recentAcc(s.id); return '<tr><td>' + esc(s.name) + '<br><span class="muted">' + s.grade + '</span></td><td><span class="tag">[' + s.std + ']</span> <span class="muted">' + esc(E.STD[s.std]) + '</span></td><td>' + (x.mastered ? (x.via === 'diag' ? '진단 통과' : '익힘 ' + x.at.slice(5)) : s.id === f ? '연습 중' : '대기') + (a !== null && x.via !== 'diag' ? '<br><span class="muted">최근 ' + Math.round(a * 100) + '%</span>' : '') + '</td></tr>'; }).join('') +
+    '</tbody></table></div></div>' +
+    '<div class="card stack"><h3 style="margin:0">설정</h3>' +
+      '<label>앱 안에서 부를 이름 <input id="sName" maxlength="10" value="' + esc(S.name) + '"></label>' +
+      '<label>올해(' + schoolYear() + '학년도) 학년 <select id="sG">' + [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (curGrade() === n ? ' selected' : '') + '>' + n + '학년</option>').join('') + '</select></label>' +
+      '<p class="muted" style="margin:0">매년 3월에 저절로 한 학년 올라가고, 새 학년 단계가 열려요.</p>' +
+      '<label>하루 문제 수 <select id="sN">' + [10, 15, 20].map(n => '<option' + (S.settings.perDay === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+      '<label class="row"><input type="checkbox" id="sSnd" style="width:auto"' + (S.settings.sound ? ' checked' : '') + '> 효과음</label>' +
+      '<button id="sSave">설정 저장</button>' +
+      '<button id="reDiag">진단 다시 하기 (익힌 단계 기록 초기화)</button>' +
+      '<details><summary>기록 백업·옮기기</summary><p class="muted">기록은 이 기기 브라우저에만 저장돼요. 아래 글을 복사해 두면 다른 기기에서 붙여 넣어 이어 할 수 있어요.</p><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button id="cp">복사</button><button id="imp">붙여 넣은 기록 불러오기</button></div><p class="muted" id="bkMsg"></p></details>' +
+      '<details><summary>모든 기록 지우기</summary><p class="muted">되돌릴 수 없어요.</p><button id="wipe" style="background:var(--red);color:#fff">정말 모두 지우기</button></details>' +
+    '</div><button class="ghost" id="lock">어른용 화면 닫기</button></div>';
+  document.getElementById('back').onclick = () => go('home');
+  document.getElementById('lock').onclick = () => { parentOpen = false; go('home'); };
+  document.getElementById('sSave').onclick = () => { S.name = document.getElementById('sName').value.trim().slice(0, 10) || S.name; S.settings.perDay = +document.getElementById('sN').value; S.settings.sound = document.getElementById('sSnd').checked; const ng = +document.getElementById('sG').value; if (ng !== curGrade()) { S.grade = { g: ng, sy: schoolYear() }; S.lastGrade = ng; } save(); parent(); };
+  document.getElementById('reDiag').onclick = () => { for (const k in S.stages) { S.stages[k].mastered = false; S.stages[k].hist = []; } S.diagDone = false; save(); parentOpen = false; startDiag(); };
+  const bk = document.getElementById('bk'); bk.value = JSON.stringify(S);
+  document.getElementById('cp').onclick = async () => { try { await navigator.clipboard.writeText(bk.value); document.getElementById('bkMsg').textContent = '복사했어요.'; } catch (e) { bk.select(); document.getElementById('bkMsg').textContent = '글이 선택됐어요. 길게 눌러 복사해 주세요.'; } };
+  document.getElementById('imp').onclick = () => { try { const o = JSON.parse(bk.value); if (o.v !== 1) throw 0; S = Object.assign(fresh(), o); save(); document.getElementById('bkMsg').textContent = '불러왔어요.'; setTimeout(parent, 600); } catch (e) { document.getElementById('bkMsg').textContent = '기록 형식이 아니에요.'; } };
+  document.getElementById('wipe').onclick = () => { S = fresh(); save(); parentOpen = false; go('home'); };
+}
+function gradeCard() {
+  const g = curGrade(), m = semester();
+  const exp = E.STAGES.filter(expectedNow), done = exp.filter(x => st(x.id).mastered), behind = exp.filter(x => !st(x.id).mastered);
+  const ahead = E.STAGES.filter(x => !expectedNow(x) && st(x.id).mastered);
+  return '<div class="card"><h3 style="margin-top:0">학년 진도 (' + g + '학년 ' + m + '학기 기준)</h3>' +
+    '<p style="margin:0">학교 진도로 지금까지 배웠을 단계 <b>' + exp.length + '개</b> 중 <b>' + done.length + '개</b>를 익혔어요.</p>' +
+    '<div class="meter"><i style="width:' + Math.round(exp.length ? done.length / exp.length * 100 : 100) + '%"></i></div>' +
+    (behind.length ? '<p class="muted">아직 익히는 중: ' + behind.map(x => esc(x.name) + '(' + x.g + '-' + x.sem + ')').join(', ') + '</p>' : '<p class="muted">학교 진도를 다 따라잡았어요!</p>') +
+    (ahead.length ? '<p class="muted">미리 익힌 단계: ' + ahead.map(x => esc(x.name)).join(', ') + '</p>' : '') +
+    '<p class="muted">앱은 지금 학년까지의 단계를 앞에서부터 차례로 연습시키고, 다 익히면 다음 학년 단계를 미리 열어요.</p></div>';
+}
+function checkChart() {
+  const c = S.checks; if (!c.length) return '<p class="muted">아직 점검 기록이 없어요.</p>';
+  const W = 320, H = 140, L = 30, Rr = 30, T = 12, B = 24, n = c.length;
+  const x = i => n === 1 ? (L + W - Rr) / 2 : L + i * (W - L - Rr) / (n - 1);
+  const maxS = Math.max(10, ...c.map(k => k.avgSec));
+  const ya = v => T + (1 - v) * (H - T - B), ys = v => T + (1 - v / maxS) * (H - T - B);
+  const line = (fn, col) => '<polyline fill="none" stroke="' + col + '" stroke-width="3" points="' + c.map((k, i) => x(i) + ',' + fn(k)).join(' ') + '"/>' + c.map((k, i) => '<circle cx="' + x(i) + '" cy="' + fn(k) + '" r="4" fill="' + col + '"/>').join('');
+  return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="점검 추이">' +
+    '<line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + ya(1) + '" y2="' + ya(1) + '" stroke="currentColor" opacity=".15"/><line x1="' + L + '" x2="' + (W - Rr) + '" y1="' + ya(.5) + '" y2="' + ya(.5) + '" stroke="currentColor" opacity=".15"/>' +
+    '<text x="2" y="' + (ya(1) + 4) + '" font-size="11" fill="currentColor">100%</text><text x="2" y="' + (ya(.5) + 4) + '" font-size="11" fill="currentColor">50%</text>' +
+    '<text x="' + (W - 2) + '" y="' + (T + 4) + '" font-size="11" text-anchor="end" fill="#c99700">' + Math.round(maxS) + '초</text>' +
+    line(k => ya(k.acc), '#2bb3a3') + line(k => ys(k.avgSec), '#e0a800') +
+    c.map((k, i) => '<text x="' + x(i) + '" y="' + (H - 6) + '" font-size="11" text-anchor="middle" fill="currentColor">' + k.date.slice(5).replace('-', '/') + (k.type === 'diag' ? '진단' : '') + '</text>').join('') + '</svg>' +
+    '<p class="muted">마지막 점검: 정확도 ' + Math.round(c[n - 1].acc * 100) + '%, 평균 ' + c[n - 1].avgSec.toFixed(1) + '초 (' + c[n - 1].n + '문제)</p>';
+}
+function pinGate() {
+  const setting = !S.pin; let v = '';
+  const draw = () => {
+    $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">어른용 화면</h2></div><div class="pad center">' +
+      '<p>' + (setting ? '처음이에요. 어른용 화면을 잠글 숫자 4개를 정해 주세요.' : '어른 비밀번호 숫자 4개를 눌러 주세요.') + '</p>' +
+      '<div class="pin">' + [0, 1, 2, 3].map(i => '<span>' + (v[i] ? '●' : '') + '</span>').join('') + '</div><p class="muted" id="pm"></p></div>' +
+      '<div class="keys" style="margin-top:auto">' + [7, 8, 9, 'del', 4, 5, 6, 'c', 1, 2, 3, '', '', 0, '', ''].map(k => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + (k === 'del' ? '⌫' : k === 'c' ? '취소' : k) + '</button>').join('') + '</div>';
+    document.getElementById('back').onclick = () => go('home');
+    document.querySelectorAll('.keys button').forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      if (k === 'del') v = v.slice(0, -1); else if (k === 'c') return go('home'); else if (v.length < 4) v += k;
+      if (v.length === 4) {
+        if (setting) { S.pin = v; save(); parentOpen = true; return parent(); }
+        if (v === S.pin) { parentOpen = true; return parent(); }
+        v = ''; draw(); document.getElementById('pm').textContent = '숫자가 달라요. 잊었다면 기기의 사이트 데이터를 지워야 해요(기록도 지워져요).'; return;
+      }
+      draw();
+    });
+  };
+  draw();
+}
+
+// ---------- 시작 ----------
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|claudeusercontent/.test(location.hostname)) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // 새 버전이 설치되면 문제 푸는 중이 아닐 때 저절로 새로고침
+  let reloaded = false;
+  const hadCtl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtl || reloaded) return;
+    const doReload = () => { if (reloaded) return; reloaded = true; location.reload(); };
+    if (!session) doReload(); else { const t = setInterval(() => { if (!session) { clearInterval(t); doReload(); } }, 1000); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });
+}
+window.__app = { get S() { return S; }, get session() { return session; }, go, E };
+go('home');
+})();
