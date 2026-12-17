@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-백업파일';
+const APP_VER = '12.17-한획지우기';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -329,7 +329,7 @@ function problemHTML(p) {
   session.w = w;
   return '<div class="work" id="work">' + rows + '<div class="vrow line ans" id="ansrow">' + cells('', w) + '</div><canvas></canvas></div>' + toolsHTML();
 }
-function toolsHTML() { return '<div class="tools"><span class="muted">손가락으로 칸에 적어도 돼요</span><button id="clr">지우기</button></div>'; }
+function toolsHTML() { return '<div class="tools"><span class="muted">손가락으로 칸에 적어도 돼요</span><button id="undo" disabled>한 획 지우기</button><button id="clr">지우기</button></div>'; }
 function keysHTML(p) {
   const k = n => '<button data-k="' + n + '">' + n + '</button>';
   const multi = fieldsFor(p).length > 1, blank = '<button disabled aria-hidden="true"></button>';
@@ -360,6 +360,7 @@ function bindPlay(p) {
   document.getElementById('quit').onclick = () => quitAsk();
   document.querySelectorAll('.keys button[data-k]').forEach(b => b.onclick = () => key(b.dataset.k));
   const clr = document.getElementById('clr'); if (clr) clr.onclick = () => clearCanvas();
+  const undo = document.getElementById('undo'); if (undo) undo.onclick = () => undoCanvas();
 }
 document.addEventListener('keydown', e => {
   if (!session || document.querySelector('.fb')) { if (e.key === 'Enter' && document.getElementById('fbNext')) document.getElementById('fbNext').click(); return; }
@@ -491,10 +492,11 @@ function quitAsk() {
 }
 
 // ---------- 세로셈 연습칸 (손가락으로 쓰기) ----------
-let cv = null, cx = null, drawing = false;
+let cv = null, cx = null, drawing = false, strokes = [], cur = null;
 function setupCanvas() {
   const work = document.getElementById('work'); if (!work) return;
   cv = work.querySelector('canvas'); cx = cv.getContext('2d');
+  strokes = []; cur = null; // 새 문제라 그린 획을 비운다
   // 칸 크기를 화면에 맞춰 키운다 (휴대폰에서 손가락으로 쓰기 쉽게)
   const sizeCells = () => {
     let cols = 0; work.querySelectorAll('.vrow').forEach(r => { cols = Math.max(cols, r.querySelectorAll('span').length); });
@@ -508,15 +510,28 @@ function setupCanvas() {
     work.style.setProperty('--cw', cw + 'px');
     return cw;
   };
-  const fit = () => { const cw = sizeCells(); const r = work.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineWidth = Math.max(3.2, cw / 13); cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#e8483b'; };
+  const fit = () => { const cw = sizeCells(); const r = work.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineWidth = Math.max(3.2, cw / 13); cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#e8483b'; redraw(); };
   fit();
+  updateUndo();
   onresize = () => { if (document.body.contains(work)) fit(); };
   const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  cv.onpointerdown = e => { drawing = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + .1, y + .1); cx.stroke(); };
-  cv.onpointermove = e => { if (!drawing) return; const [x, y] = pt(e); cx.lineTo(x, y); cx.stroke(); };
-  cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
+  cv.onpointerdown = e => { drawing = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); cur = [[x, y]]; strokes.push(cur); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + .1, y + .1); cx.stroke(); updateUndo(); };
+  cv.onpointermove = e => { if (!drawing || !cur) return; const [x, y] = pt(e); cur.push([x, y]); cx.lineTo(x, y); cx.stroke(); };
+  cv.onpointerup = cv.onpointercancel = () => { drawing = false; cur = null; updateUndo(); };
 }
-function clearCanvas() { if (cv && cx) cx.clearRect(0, 0, cv.width, cv.height); }
+function updateUndo() { const b = document.getElementById('undo'); if (b) b.disabled = strokes.length === 0; }
+function redraw() { // 남은 획을 처음부터 다시 그린다 (한 획 지우기, 화면 크기가 바뀔 때)
+  if (!cv || !cx) return;
+  cx.clearRect(0, 0, cv.width, cv.height);
+  strokes.forEach(st => {
+    if (!st.length) return;
+    cx.beginPath(); cx.moveTo(st[0][0], st[0][1]);
+    if (st.length === 1) cx.lineTo(st[0][0] + .1, st[0][1] + .1); else st.slice(1).forEach(p => cx.lineTo(p[0], p[1]));
+    cx.stroke();
+  });
+}
+function undoCanvas() { if (!strokes.length) return; strokes.pop(); redraw(); updateUndo(); }
+function clearCanvas() { strokes = []; cur = null; if (cv && cx) cx.clearRect(0, 0, cv.width, cv.height); updateUndo(); }
 
 // ---------- 결과 ----------
 function result(o) {

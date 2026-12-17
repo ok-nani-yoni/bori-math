@@ -83,8 +83,9 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .long{display:flex;align-items:flex-start}
 .long .dv{font-family:Jua,sans-serif;font-size:calc(var(--cw)*.78);line-height:var(--cw);padding-right:4px;margin-top:var(--cw)}
 .long .bar{border-left:4px solid var(--ink);border-top:4px solid var(--ink);border-top-left-radius:16px}
-.tools{display:flex;gap:8px;align-items:center;justify-content:center}
+.tools{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 .tools button{min-height:44px;font-size:17px;padding:6px 18px}
+.tools #undo{font-size:16px;padding:6px 12px}
 .fields{display:flex;gap:10px;align-items:center;justify-content:center;font-family:Jua,sans-serif;font-size:30px;flex-wrap:wrap}
 .fields .lab{font-size:18px;color:var(--soft)}
 .frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1}
@@ -225,8 +226,8 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=16"></script>
-<script src="art.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="engine.js?v=17"></script>
+<script src="art.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
