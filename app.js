@@ -639,7 +639,13 @@ function stkMove(id, d) {
 }
 function stkScale(id, mul) { const k = stkOf(id); if (!k) return; k.s = clampN(Math.round((k.s || 1) * mul * 100) / 100, .45, 3); save(); }
 function stkRot(id) { const k = stkOf(id); if (!k) return; k.r = ((Math.round(k.r || 0) + 15) % 360 + 360) % 360; save(); }
-function stkW(id) { const it = A.SHOP.find(x => x.id === id); const k = stkOf(id); return ((A.STK_W && it && A.STK_W[it.slot]) || 24) * ((k && k.s) || 1); }
+// 스티커 크기: 긴 쪽(가로·세로 중 큰 쪽)이 기준이 되게 해서 세로로 긴 아이템이 화면을 덮지 않게 한다
+function stkW(id) {
+  const it = A.SHOP.find(x => x.id === id), k = stkOf(id);
+  const base = (A.STK_W && it && A.STK_W[it.slot]) || 24;
+  const r = A.itemRatio ? A.itemRatio(id) : 1;
+  return base * Math.min(1, r) * ((k && k.s) || 1);
+}
 function stkBoardHTML(extra) {
   return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map((k, i) => {
     const pic = A.item(k.id); if (!pic) return '';

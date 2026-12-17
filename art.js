@@ -106,13 +106,14 @@
     } catch (e) {}
     return (BOX[id] = b || DEF_BOX[slotOf(id)] || [0, 0, 200, 160]);
   }
+  function itemRatio(id) { const b = itemBox(id); return b && b[3] ? b[2] / b[3] : 1; }
   function item(id) {
     const d = itemInner(id); if (!d) return '';
     return '<svg class="stkpic" viewBox="' + itemBox(id).map(n => Math.round(n * 10) / 10).join(' ') + '" aria-hidden="true">' + d.inner + '</svg>';
   }
   // 스티커를 처음 붙일 자리(화면 %)와 크기(화면 너비 %)
   const STK_POS = { head: [39, 43], face: [39, 53], neck: [39, 62], back: [39, 58], hand: [30, 70], bg: [50, 55], axo: [64, 82] };
-  const STK_W = { head: 26, face: 28, neck: 26, back: 30, hand: 20, bg: 30, axo: 20 };
+  const STK_W = { head: 24, face: 24, neck: 22, back: 26, hand: 18, bg: 28, axo: 18 };
 
   // ---------- 새 그림(PNG) ----------
   const IMG = { bori: 'assets/bori-idle.png', boriHappy: 'assets/bori-happy.png', mongle: 'assets/mongle.png', banana: 'assets/banana.png' };
@@ -215,5 +216,5 @@
   ];
   function rarity(it) { return it.need ? ['special', '특별'] : it.price >= 140 ? ['legend', '전설'] : it.price >= 50 ? ['rare', '희귀'] : ['common', '보통']; }
   const VIEW = { head: '0 -56 200 190', face: '0 36 200 140', neck: '16 96 168 150', back: '0 55 200 245', hand: '0 150 200 200' };
-  root.Art = { VIEW, capy, axo, banana, prop, props, item, STK_POS, STK_W, SHOP, SLOTS, rarity };
+  root.Art = { VIEW, capy, axo, banana, prop, props, item, itemRatio, STK_POS, STK_W, SHOP, SLOTS, rarity };
 })(this);
