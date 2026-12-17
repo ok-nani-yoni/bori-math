@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
-const APP_VER = '12.18-함께움직임';
+const APP_VER = '12.18-함께움직임2';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -34,6 +34,8 @@ if (!S.perDay10) { S.settings.perDay = 10; S.perDay10 = true; save(); }
 if (typeof S.items.equip === 'string') { const old = S.items.equip; S.items.equip = {}; if (old) S.items.equip[old === 'scarf' ? 'neck' : 'head'] = old; save(); }
 // 12/17: 부위별로 하나씩 입던 꾸미기 → 콩이·마당 위에 자유롭게 붙이는 스티커로 (한 번만 옮긴다)
 stkMigrate();
+// 12/18: 스티커가 캐릭터와 함께 움직이도록 붙은 곳(anchor)을 화면 자리로 한 번 다시 정한다
+if (!S.stkAnchorFix) { (S.items.stickers || []).forEach(k => { k.anchor = ''; }); S.stkAnchorFix = 1; save(); }
 if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
 // 12/17: 학년 기록 (처음엔 2026학년도 1학년, 어른용 화면에서 바꿀 수 있음)
 if (!S.grade) { S.grade = { g: 1, sy: 2026 }; save(); }
@@ -215,12 +217,12 @@ function home() {
     goalHTML() +
     '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>');
   if (stkEdit) {
-    stkBind(); stkBindPanel(); stkSyncAnim();
+    stkBind(); stkBindPanel(); stkFixAnchors(); stkSyncAnim();
     document.getElementById('stkDone').onclick = () => { stkEdit = false; stkSel = null; save(); sYay(); go('home'); };
     document.getElementById('stkBack').onclick = () => { stkEdit = false; stkSel = null; go('home'); };
     return;
   }
-  stkSyncAnim();
+  stkFixAnchors(); stkSyncAnim();
   document.getElementById('stkbtn').onclick = () => { stkEdit = true; stkSel = null; sTap(); home(); };
   document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
@@ -638,7 +640,8 @@ function stkList() {
   S.items.stickers.forEach(k => {
     k.x = num(k.x, 50); k.y = num(k.y, 50); k.s = num(k.s, 1); k.r = num(k.r, 0);
     // 캐릭터와 함께 움직일지(붙은 곳): main(보리·콩이) · sub(몽글이·깡총이) · bg(배경)
-    if (k.anchor !== 'main' && k.anchor !== 'sub' && k.anchor !== 'bg') k.anchor = stkAnchorBySlot(k.id);
+    // 비어 있으면 화면을 보고 정한다 (stkFixAnchors)
+    if (k.anchor !== 'main' && k.anchor !== 'sub' && k.anchor !== 'bg') k.anchor = '';
   });
   return S.items.stickers;
 }
@@ -729,6 +732,17 @@ function stkSyncAnim() {
   });
 }
 // 스티커 한 개의 DOM(문자열). 전체를 다시 그리지 않고 이 조각만 붙였다 뗀다.
+// 화면에 그려진 캐릭터 자리를 보고, 아직 정해지지 않은 스티커의 붙은 곳을 한 번 정해 둔다
+function stkFixAnchors() {
+  let changed = false;
+  stkList().forEach(k => {
+    if (k.anchor) return;
+    const a = stkAnchorAt(k.x, k.y); if (!a) return;
+    k.anchor = a; changed = true;
+    const el = stkEl(k.id); if (el) el.dataset.anchor = a;
+  });
+  if (changed) { save(); stkSyncAnim(); }
+}
 function stkNodeHTML(k, i) {
   const pic = A.item(k.id); if (!pic) return '';
   const on = stkEdit && stkSel === k.id;
