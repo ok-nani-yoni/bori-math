@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-몽글이꾸미기';
+const APP_VER = '12.17-배경음악';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -166,6 +166,10 @@ function confetti(n) {
 function closeFb(fb, then) { fb.classList.add('out'); setTimeout(() => { fb.remove(); then(); }, 230); }
 function bananaPill() { return '<span class="pill" id="banCount">' + A.banana(22) + ' ' + S.bananas + '</span>'; }
 function streakPill() { return '<span class="pill" title="연속 학습일">🔥 ' + S.streak.count + '일</span>'; }
+// 배경음악 켜기·끄기 버튼 (저장된 설정은 어른용 화면의 효과음과 따로 움직인다)
+const BGM_KEY = 'bori_bgm';
+function bgmOn() { try { return localStorage.getItem(BGM_KEY) !== '0'; } catch (e) { return true; } }
+function bgmBtn() { const o = bgmOn(), l = o ? '배경음악 끄기' : '배경음악 켜기'; return '<button class="bgmt' + (o ? '' : ' off') + '" data-bgm="1" type="button" aria-pressed="' + o + '" aria-label="' + l + '" title="' + l + '">' + (o ? '🎵' : '🔇') + '</button>'; }
 
 // ---------- 처음 화면 ----------
 function onboard(step) {
@@ -197,7 +201,7 @@ function home() {
   const msg = done ? '오늘 몫 끝! 바나나 냠냠. 더 하고 싶으면 지도에서 골라 봐.' :
     wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
     dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
-  $app.innerHTML = '<div class="scene"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '</div>' +
+  $app.innerHTML = '<div class="scene"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + bgmBtn() + '</div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
     A.props(S.items.equip) + '<div class="chars"><span class="pop">' + A.capy({ wear: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done, wear: S.items.equip }) + '</div><div class="pool"></div></div>' +
     '<div class="menu">' +
@@ -272,7 +276,7 @@ function play() {
   const label = s.type === 'diag' ? '실력 확인 · 모르면 빈칸으로 확인' : s.type === 'weekly' ? '주간 점검' : s.type === 'retry' ? '다시 도전' : p.review ? '복습 문제' : E.STAGE[p.stage].name;
   const pct = s.type === 'diag' ? Math.min(100, Math.round((Date.now() - s.start) / DIAG_MS * 100)) : Math.round(s.idx / s.n * 100);
   const count = s.type === 'diag' ? '' : (s.idx + 1) + ' / ' + s.n;
-  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="그만하기">✕</button><div class="prog"><i style="width:' + pct + '%"></i></div>' + bananaPill() + '</div>' +
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="그만하기">✕</button><div class="prog"><i style="width:' + pct + '%"></i></div>' + bananaPill() + bgmBtn() + '</div>' +
     '<div class="qhead"><span>' + esc(label) + '</span><span>' + count + '</span></div>' +
     '<div class="qarea" id="qa">' + problemHTML(p) + '</div>' + keysHTML(p);
   bindPlay(p);
@@ -563,7 +567,7 @@ function result(o) {
 // ---------- 단계 지도 ----------
 function map() {
   const f = focusStage();
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">단계 지도</h2>' + bananaPill() + '</div>' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">단계 지도</h2>' + bananaPill() + bgmBtn() + '</div>' +
     '<p class="pad muted" style="margin:0;padding-top:0">지금 ' + curGrade() + '학년 ' + semester() + '학기예요. 익힌 단계와 지금 단계는 눌러서 따로 연습할 수 있어요.</p>' +
     '<div class="path">' + E.STAGES.map((s, i) => {
       const x = st(s.id), cls = x.mastered ? 'ok' : s.id === f ? 'cur' : 'lock', future = !inRange(s);
@@ -614,7 +618,7 @@ function shop() {
         tryIt.need ? '<span class="muted">' + esc(tryIt.hint) + ' (' + needProgress(tryIt) + ')</span>' :
           '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
   }
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + bgmBtn() + '</div>' +
     '<div class="scene mini">' + A.props(wear) + '<div class="chars"><span class="pop" id="dress">' + A.capy({ wear, mood: 'happy' }) + '</span><span class="pop" id="dressAxo">' + A.axo({ wear, cheer: true }) + '</span></div><div class="pool"></div></div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
@@ -678,7 +682,7 @@ function parent() {
   const wAcc = thisWeek.length ? Math.round(thisWeek.filter(l => l.ok).length / thisWeek.length * 100) : null;
   const days = []; for (let i = 13; i >= 0; i--) { const d = addDays(today(), -i), L = log.filter(l => l.d === d); days.push({ d, n: L.length, acc: L.length ? L.filter(l => l.ok).length / L.length : 0, sec: L.length ? L.reduce((a, l) => a + l.sec, 0) / L.length : 0 }); }
   const f = focusStage();
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">어른용 화면</h2></div><div class="pad stack" style="padding-top:0">' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">어른용 화면</h2>' + bgmBtn() + '</div><div class="pad stack" style="padding-top:0">' +
     '<div class="kpis"><div><b>' + S.streak.count + '일</b>연속 학습</div><div><b>' + (wAcc === null ? '-' : wAcc + '%') + '</b>최근 7일 정확도</div><div><b>' + thisWeek.length + '</b>최근 7일 문제</div></div>' +
     '<div class="card"><h3 style="margin-top:0">점검 추이 (진단·주간 점검)</h3>' + checkChart() + '<p class="muted">파란 선: 정확도, 노란 선: 한 문제 평균 시간(초). 주간 점검은 지난 점검 7일 뒤부터 홈에 나타나요.</p></div>' +
     '<div class="card"><h3 style="margin-top:0">최근 14일</h3><div class="bars">' + days.map(x => '<div class="bar-row"><span>' + x.d.slice(5).replace('-', '/') + '</span><span class="t"><i style="width:' + Math.round(x.acc * 100) + '%"></i></span><span>' + (x.n ? x.n + '문제' : '-') + '</span></div>').join('') + '</div><p class="muted">막대 길이는 그날 정확도예요.</p></div>' +
@@ -767,7 +771,7 @@ function checkChart() {
 function pinGate() {
   const setting = !S.pin; let v = '';
   const draw = () => {
-    $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">어른용 화면</h2></div><div class="pad center">' +
+    $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">어른용 화면</h2>' + bgmBtn() + '</div><div class="pad center">' +
       '<p>' + (setting ? '처음이에요. 어른용 화면을 잠글 숫자 4개를 정해 주세요.' : '어른 비밀번호 숫자 4개를 눌러 주세요.') + '</p>' +
       '<div class="pin">' + [0, 1, 2, 3].map(i => '<span>' + (v[i] ? '●' : '') + '</span>').join('') + '</div><p class="muted" id="pm"></p></div>' +
       '<div class="keys" style="margin-top:auto">' + [7, 8, 9, 'del', 4, 5, 6, 'c', 1, 2, 3, '', '', 0, '', ''].map(k => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + (k === 'del' ? '⌫' : k === 'c' ? '취소' : k) + '</button>').join('') + '</div>';

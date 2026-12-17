@@ -53,6 +53,9 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .axo{width:min(27vw,120px);height:auto}
 .stats{display:flex;gap:8px;justify-content:space-between;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:6px;background:var(--card);border-radius:99px;padding:6px 12px;font-family:Jua,sans-serif;font-size:19px;box-shadow:0 2px 0 var(--line)}
+/* 배경음악 켜기·끄기 버튼 */
+.bgmt{flex:none;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;font-size:19px;line-height:1;border-radius:99px;background:var(--card);box-shadow:0 2px 0 var(--line);-webkit-tap-highlight-color:transparent}
+.bgmt.off{opacity:.6;filter:grayscale(1)}
 .bubble{position:relative;background:var(--card);border-radius:18px;padding:10px 14px;font-size:17px;box-shadow:0 2px 0 var(--line);margin:10px 0 0}
 .bubble:after{content:"";position:absolute;bottom:-10px;left:46%;border:10px solid transparent;border-top-color:var(--card);border-bottom:0}
 .menu{display:grid;gap:12px;padding:18px 16px 24px}
@@ -228,8 +231,23 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=18"></script>
-<script src="art.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="engine.js?v=19"></script>
+<script src="art.js?v=19"></script>
+<script src="app.js?v=19"></script>
+<script>{
+// 배경음악: 처음 손가락으로 누를 때 시작하고, 화면을 벗어나면 멈춘다.
+const BGM_KEY='bori_bgm';
+let bgmOn=true;
+try{bgmOn=localStorage.getItem(BGM_KEY)!='0'}catch(e){}
+const bgm=new Audio('bgm.mp3');bgm.loop=true;bgm.volume=.25;bgm.preload='auto';
+const bgmPlay=()=>{if(!bgmOn)return;const p=bgm.play();if(p&&p.catch)p.catch(()=>{})};
+const bgmSync=()=>{document.querySelectorAll('[data-bgm]').forEach(b=>{b.textContent=bgmOn?'🎵':'🔇';const l=bgmOn?'배경음악 끄기':'배경음악 켜기';b.setAttribute('aria-label',l);b.setAttribute('aria-pressed',bgmOn?'true':'false');b.title=l;b.classList.toggle('off',!bgmOn)})};
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest?e.target.closest('[data-bgm]'):null;if(!b)return;e.preventDefault();bgmOn=!bgmOn;try{localStorage.setItem(BGM_KEY,bgmOn?'1':'0')}catch(err){}bgmSync();if(bgmOn)bgmPlay();else bgm.pause()});
+let bgmWoke=false;
+const bgmWake=()=>{if(bgmWoke)return;bgmWoke=true;bgmPlay()};
+document.addEventListener('pointerdown',bgmWake,{capture:true});
+document.addEventListener('click',bgmWake,{capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')bgm.pause();else bgmPlay()});
+}</script>
 </body>
 </html>
