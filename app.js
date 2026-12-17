@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.16-10문제b';
+const APP_VER = '12.17-꾸미기';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -20,7 +20,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- 저장 ----------
 function fresh() {
   return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, bananas: 0, streak: { count: 0, last: '' },
-    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], equip: '' }, diagDone: false };
+    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], equip: {} }, diagDone: false };
 }
 let mem = null;
 function load() {
@@ -30,6 +30,9 @@ function load() {
 let S = load();
 // 12/16: 하루 문제 수 기본값을 10으로 바꿈 (이미 쓰던 기기도 한 번만 10으로)
 if (!S.perDay10) { S.settings.perDay = 10; S.perDay10 = true; save(); }
+// 12/17: 꾸미기를 부위별로 여러 개 입을 수 있게 (예전 기록 옮기기)
+if (typeof S.items.equip === 'string') { const old = S.items.equip; S.items.equip = {}; if (old) S.items.equip[old === 'scarf' ? 'neck' : 'head'] = old; save(); }
+if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
 function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], mastered: false, via: '', at: '' }); }
 
@@ -183,16 +186,18 @@ function home() {
     dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
   $app.innerHTML = '<div class="scene"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '</div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
-    '<div class="chars"><span class="pop">' + A.capy({ hat: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div></div>' +
+    A.props(S.items.equip) + '<div class="chars"><span class="pop">' + A.capy({ wear: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div></div>' +
     '<div class="menu">' +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
-    '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게</button></div>' +
+    '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게' + (shopNew() ? ' <span class="dot">N</span>' : '') + '</button></div>' +
+    goalHTML() +
     '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>';
   document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
   document.getElementById('map').onclick = () => go('map');
   document.getElementById('shop').onclick = () => go('shop');
+  const gb = document.getElementById('goal'); if (gb) gb.onclick = () => go('shop');
   document.getElementById('parent').onclick = () => go('parent');
 }
 
@@ -397,7 +402,7 @@ function updateReview(id, ok) {
 const CHEERS = ['좋아! 바나나 하나 더!', '정답! 보리가 신났어!', '와, 척척이다!', '맞았어! 온천물이 따뜻해졌어.', '최고야!'];
 function showGood() {
   const fb = document.createElement('div'); fb.className = 'fb good';
-  fb.innerHTML = '<div class="who">' + A.capy({ hat: S.items.equip, mood: 'happy' }) + '<div class="ans">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div>';
+  fb.innerHTML = '<div class="who">' + A.capy({ wear: S.items.equip, mood: 'happy' }) + '<div class="ans">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div>';
   document.body.appendChild(fb); confetti(14);
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('glow');
   setTimeout(() => closeFb(fb, next), 1000);
@@ -441,7 +446,7 @@ function finishSession() {
   if (kind === 'daily' || kind === 'practice') {
     S.sessions.push({ date: today(), type: kind === 'daily' && !dailyDone() ? 'daily' : 'extra', n: tot, ok, avgSec: tot ? sec / tot : 0, stage: s.stageId || focusStage(), tags });
     if (S.streak.last !== today()) {
-      S.streak.count = S.streak.last === addDays(today(), -1) ? S.streak.count + 1 : 1; S.streak.last = today(); streakUp = true; S.bananas += 5; s.earned += 5;
+      S.streak.count = S.streak.last === addDays(today(), -1) ? S.streak.count + 1 : 1; S.streak.last = today(); S.bestStreak = Math.max(S.bestStreak || 0, S.streak.count); streakUp = true; S.bananas += 5; s.earned += 5;
     }
   }
   if (kind === 'weekly') S.checks.push({ date: today(), type: 'weekly', n: tot, acc: tot ? ok / tot : 0, avgSec: tot ? sec / tot : 0, focus: focusStage(), tags });
@@ -500,7 +505,7 @@ function result(o) {
   const pct = o.tot ? Math.round(o.ok / o.tot * 100) : 0;
   const un = (o.unlocked || []).map(id => E.STAGE[id].name);
   const f = E.STAGE[focusStage()];
-  $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center pop">' + A.capy({ hat: S.items.equip, mood: 'happy' }) + '</div>' +
+  $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center pop">' + A.capy({ wear: S.items.equip, mood: 'happy' }) + '</div>' +
     '<h2 class="center">' + (o.kind === 'weekly' ? '주간 점검 끝!' : '오늘 몫 완료!') + '</h2>' +
     '<div class="kpis"><div><b>' + o.ok + '/' + o.tot + '</b>맞힘</div><div><b>' + (o.earned || 0) + '</b>바나나</div><div><b>' + S.streak.count + '일</b>연속</div></div>' +
     (un.length ? '<div class="card center"><h3>새 단계 열림!</h3><p>' + un.map(esc).join(', ') + ' 익힘 완료. 보너스 바나나 10개!</p></div>' : '') +
@@ -508,6 +513,7 @@ function result(o) {
     '<p class="center">' + (pct >= 90 ? '완벽에 가까워! 보리가 바나나 파티를 열었어.' : pct >= 70 ? '잘했어! 헷갈린 건 몽글이가 내일 다시 가져올게.' : '오늘도 끝까지 했다는 게 제일 멋져. 내일 또 하자!') + '</p>' +
     '<button class="main" id="h">홈으로</button></div>';
   if (un.length || pct >= 90) { sYay(); setTimeout(() => confetti(24), 300); }
+  const gotSp = grantSpecials(); if (gotSp.length) setTimeout(() => celebrate(gotSp[0], '특별 선물을 받았어!'), 900);
   document.getElementById('h').onclick = () => go('home');
 }
 
@@ -531,18 +537,89 @@ function map() {
 }
 
 // ---------- 꾸미기 가게 ----------
+function masteredCount() { return E.STAGES.filter(x => st(x.id).mastered).length; }
+function needMet(it) { if (!it.need) return true; if (it.need.streak) return (S.bestStreak || 0) >= it.need.streak; if (it.need.mastered) return masteredCount() >= it.need.mastered; return false; }
+function needProgress(it) { return it.need.streak ? Math.min(S.bestStreak || 0, it.need.streak) + ' / ' + it.need.streak + '일' : Math.min(masteredCount(), it.need.mastered) + ' / ' + it.need.mastered + '단계'; }
+// 조건을 채운 특별 아이템은 저절로 받기
+function grantSpecials() { const got = []; A.SHOP.forEach(it => { if (it.need && needMet(it) && !S.items.owned.includes(it.id)) { S.items.owned.push(it.id); got.push(it); } }); if (got.length) save(); return got; }
+function shopNew() { return A.SHOP.some(it => !it.need && !S.items.owned.includes(it.id) && S.bananas >= it.price) || boxReady(); }
+function nextGoal() { return A.SHOP.filter(it => !it.need && !S.items.owned.includes(it.id) && it.price > S.bananas).sort((a, b) => a.price - b.price)[0]; }
+function goalHTML() {
+  const can = A.SHOP.filter(it => !it.need && !S.items.owned.includes(it.id) && S.bananas >= it.price);
+  if (can.length) return '<button class="goal" id="goal">🛍️ 지금 살 수 있는 꾸미기가 ' + can.length + '개 있어!</button>';
+  const g = nextGoal(); if (!g) return '';
+  const pct = Math.round(S.bananas / g.price * 100);
+  return '<button class="goal" id="goal"><span>다음 목표: <b>' + esc(g.name) + '</b>까지 ' + A.banana(16) + ' ' + (g.price - S.bananas) + '개</span><span class="meter"><i style="width:' + pct + '%"></i></span></button>';
+}
+const BOX_PRICE = 30;
+function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
+function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
+let shopTab = 'all', tryId = '';
 function shop() {
+  const got = grantSpecials();
+  const own = S.items.owned, eq = S.items.equip;
+  const wear = Object.assign({}, eq); let tryIt = null;
+  if (tryId) { tryIt = A.SHOP.find(x => x.id === tryId); if (tryIt) wear[tryIt.slot] = tryIt.id; }
+  const total = A.SHOP.length, have = A.SHOP.filter(it => own.includes(it.id)).length;
+  const list = A.SHOP.filter(it => shopTab === 'all' || it.slot === shopTab);
+  const boxOk = S.lastBox !== today() && boxPool().length > 0;
+  let tryBar = '';
+  if (tryIt) {
+    const mine = own.includes(tryIt.id), [rc, rn] = A.rarity(tryIt);
+    tryBar = '<div class="trybar"><span><span class="rar ' + rc + '">' + rn + '</span> <b>' + esc(tryIt.name) + '</b> ' + (mine ? '' : '입어 보는 중') + '</span>' +
+      (mine ? '<button class="main" data-eq="' + tryIt.id + '">' + (eq[tryIt.slot] === tryIt.id ? '벗기' : '입기') + '</button>' :
+        tryIt.need ? '<span class="muted">' + esc(tryIt.hint) + ' (' + needProgress(tryIt) + ')</span>' :
+          '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
+  }
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
-    '<p class="pad muted" style="margin:0;padding-top:0">모은 바나나로 보리를 꾸며 줘요.</p><div class="shop">' +
-    A.SHOP.map(it => {
-      const own = S.items.owned.includes(it.id), on = S.items.equip === it.id;
-      return '<div class="card">' + A.capy({ hat: it.id }) + '<b class="jua">' + esc(it.name) + '</b>' +
-        (own ? '<button data-eq="' + it.id + '"' + (on ? ' class="main"' : '') + '>' + (on ? '쓰는 중' : '쓰기') + '</button>' :
-          '<button class="yel" data-buy="' + it.id + '"' + (S.bananas < it.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + it.price + '</button>') + '</div>';
+    '<div class="scene mini">' + A.props(wear) + '<div class="chars"><span class="pop" id="dress">' + A.capy({ wear, mood: 'happy' }) + '</span></div><div class="pool"></div></div>' +
+    '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
+    '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
+    '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
+      (boxOk ? '하루 한 번! 아직 없는 꾸미기 하나가 나와요' : boxPool().length ? '오늘은 열었어요. 내일 또 만나요!' : '상자에 넣을 꾸미기를 다 모았어요!') + '</small></span>' + (boxOk ? '<span>' + A.banana(18) + ' ' + BOX_PRICE + '</span>' : '') + '</button>' +
+    '<div class="tabs">' + [['all', '전체']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
+    '<div class="shop">' + list.map(it => {
+      const mine = own.includes(it.id), on = eq[it.slot] === it.id, [rc, rn] = A.rarity(it), lock = it.need && !mine;
+      const pic = it.slot === 'bg' ? '<div class="propbox">' + A.prop(it.id, true) + '</div>' : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy', view: A.VIEW[it.slot] });
+      return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' +
+        '<span class="rar ' + rc + '">' + rn + '</span>' + pic + '<b class="jua">' + esc(it.name) + '</b>' +
+        '<span class="price">' + (on ? '입는 중 ✓' : mine ? '가지고 있어요' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
     }).join('') + '</div>';
-  document.getElementById('back').onclick = () => go('home');
-  document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const it = A.SHOP.find(x => x.id === b.dataset.buy); if (S.bananas >= it.price) { S.bananas -= it.price; S.items.owned.push(it.id); S.items.equip = it.id; save(); sYay(); shop(); } });
-  document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { S.items.equip = S.items.equip === b.dataset.eq ? '' : b.dataset.eq; save(); shop(); });
+  document.getElementById('back').onclick = () => { tryId = ''; go('home'); };
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; shop(); });
+  document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
+    const it = A.SHOP.find(x => x.id === b.dataset.try);
+    if (own.includes(it.id) && tryId === it.id) { toggleEquip(it); return; }
+    tryId = it.id; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(A.SHOP.find(x => x.id === b.dataset.buy)));
+  document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => toggleEquip(A.SHOP.find(x => x.id === b.dataset.eq)));
+  document.getElementById('box').onclick = openBox;
+  if (got.length) setTimeout(() => celebrate(got[0], '특별 선물을 받았어!'), 300);
+}
+function toggleEquip(it) { const eq = S.items.equip; if (eq[it.slot] === it.id) delete eq[it.slot]; else eq[it.slot] = it.id; save(); sTap(); shop(); }
+function buy(it) {
+  if (!it || it.need || S.items.owned.includes(it.id) || S.bananas < it.price) return;
+  S.bananas -= it.price; S.items.owned.push(it.id); S.items.equip[it.slot] = it.id; tryId = it.id; save();
+  shop(); celebrate(it, '새 꾸미기를 샀어!');
+}
+function openBox() {
+  const pool = boxPool(); if (!pool.length || S.lastBox === today() || S.bananas < BOX_PRICE) return;
+  S.bananas -= BOX_PRICE; S.lastBox = today();
+  const it = pool[Math.floor(Math.random() * pool.length)];
+  S.items.owned.push(it.id); save();
+  const b = document.getElementById('box'); b.classList.add('shakebox'); sTap();
+  setTimeout(() => { tryId = it.id; shop(); celebrate(it, '상자에서 나왔어!'); }, 900);
+}
+function celebrate(it, title) {
+  sYay(); confetti(22);
+  const fb = document.createElement('div'); fb.className = 'fb good';
+  const pic = it.slot === 'bg' ? '<div class="propbox" style="width:110px">' + A.prop(it.id, true) + '</div>' : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy' });
+  const [rc, rn] = A.rarity(it);
+  fb.innerHTML = '<div class="who">' + pic + '<div><div class="muted">' + esc(title) + '</div><div class="ans">' + esc(it.name) + '</div><span class="rar ' + rc + '">' + rn + '</span></div></div>' +
+    '<button class="main" id="fbNext" style="width:100%;margin-top:12px">' + (S.items.equip[it.slot] === it.id ? '좋아!' : '바로 입어 볼래!') + '</button>';
+  document.body.appendChild(fb);
+  document.getElementById('fbNext').onclick = () => { if (S.items.equip[it.slot] !== it.id) { S.items.equip[it.slot] = it.id; save(); } closeFb(fb, shop); };
 }
 
 // ---------- 어른용 화면 ----------
