@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-빈칸확인';
+const APP_VER = '12.17-전체지움';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -334,7 +334,8 @@ function keysHTML(p) {
   const k = n => '<button data-k="' + n + '">' + n + '</button>';
   const multi = fieldsFor(p).length > 1, blank = '<button disabled aria-hidden="true"></button>';
   return '<div class="keys">' + k(7) + k(8) + k(9) + '<button data-k="del" aria-label="지우기">⌫</button>' +
-    k(4) + k(5) + k(6) + '<button class="ok" data-k="ok">확인</button>' + k(1) + k(2) + k(3) +
+    k(4) + k(5) + k(6) + '<button data-k="clear_all" aria-label="한꺼번에 지우기" style="font-size:19px">지움</button>' +
+    k(1) + k(2) + k(3) + '<button class="ok" data-k="ok">확인</button>' +
     (p.kind === 'dec' ? '<button data-k=".">.</button>' : blank) + k(0) +
     (multi ? '<button data-k="tab" style="font-size:17px">다음 칸</button>' : blank) + '</div>';
 }
@@ -369,6 +370,7 @@ function key(k) {
   const f = F.list[F.on];
   if (k !== 'ok') sTap();
   if (k === 'del') f.v = f.v.slice(0, -1);
+  else if (k === 'clear_all') f.v = '';
   else if (k === 'tab') F.on = (F.on + 1) % F.list.length;
   else if (k === 'ok') return submit();
   else if (k === '.') { if (!f.v.includes('.')) f.v = (f.v || '0') + '.'; }
