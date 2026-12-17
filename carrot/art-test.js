@@ -30,7 +30,7 @@
     frog: '<path d="M38 38 q0 -26 26 -26 q26 0 26 26z" fill="#6cc46c" stroke="#3f9a45" stroke-width="2"/><circle cx="50" cy="13" r="8" fill="#fff" stroke="#3f9a45" stroke-width="2"/><circle cx="78" cy="13" r="8" fill="#fff" stroke="#3f9a45" stroke-width="2"/><circle cx="51" cy="13" r="3.5" fill="#222"/><circle cx="79" cy="13" r="3.5" fill="#222"/><path d="M52 30 q12 7 24 0" stroke="#3f9a45" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
     halo: '<ellipse cx="62" cy="20" rx="22" ry="6" fill="none" stroke="#fff3a0" stroke-width="9" opacity=".6"/><ellipse cx="62" cy="20" rx="22" ry="6" fill="none" stroke="#ffd23f" stroke-width="4"/>',
     wizard: '<path d="M42 37 L72 2 L86 37z" fill="#7b5cd6" stroke="#5a3fb0" stroke-width="2" stroke-linejoin="round"/><ellipse cx="64" cy="37" rx="30" ry="6" fill="#6646c2"/>' + star(62, 24, 5, '#ffd23f') + star(73, 14, 3.5, '#ffd23f') + '<circle cx="56" cy="32" r="1.8" fill="#fff"/>',
-    axoHat: '<g transform="rotate(-10 50 30)"><ellipse cx="50" cy="10" rx="8" ry="20" fill="#fff" stroke="#ddd" stroke-width="2"/><ellipse cx="50" cy="12" rx="3.5" ry="13" fill="#ffc2d4"/></g><g transform="rotate(10 78 30)"><ellipse cx="78" cy="10" rx="8" ry="20" fill="#fff" stroke="#ddd" stroke-width="2"/><ellipse cx="78" cy="12" rx="3.5" ry="13" fill="#ffc2d4"/></g><path d="M34 42 q0 -24 30 -24 q30 0 30 24z" fill="#fff" stroke="#ddd" stroke-width="2"/><circle cx="52" cy="31" r="2.6" fill="#444"/><circle cx="76" cy="31" r="2.6" fill="#444"/><path d="M61 35 l3 3 l3 -3z" fill="#ff8fb1"/>',
+    axoHat: '<g transform="rotate(-10 50 30)"><ellipse cx="50" cy="13" rx="8" ry="17" fill="#fff" stroke="#ddd" stroke-width="2"/><ellipse cx="50" cy="12" rx="3.5" ry="13" fill="#ffc2d4"/></g><g transform="rotate(10 78 30)"><ellipse cx="78" cy="13" rx="8" ry="17" fill="#fff" stroke="#ddd" stroke-width="2"/><ellipse cx="78" cy="12" rx="3.5" ry="13" fill="#ffc2d4"/></g><path d="M34 42 q0 -24 30 -24 q30 0 30 24z" fill="#fff" stroke="#ddd" stroke-width="2"/><circle cx="52" cy="31" r="2.6" fill="#444"/><circle cx="76" cy="31" r="2.6" fill="#444"/><path d="M61 35 l3 3 l3 -3z" fill="#ff8fb1"/>',
     crown: '<path d="M44 40 l4 -24 l11 13 l7 -17 l7 17 l11 -13 l4 24z" fill="#ffc83d" stroke="#d99a00" stroke-width="2" stroke-linejoin="round"/><circle cx="66" cy="31" r="3.5" fill="#e8483b"/><circle cx="52" cy="34" r="2.5" fill="#4aa8d8"/><circle cx="80" cy="34" r="2.5" fill="#5cbf6a"/>',
     gradcap: '<rect x="48" y="22" width="32" height="13" rx="3" fill="#333"/><path d="M32 20 L64 8 L96 20 L64 31z" fill="#444" stroke="#222" stroke-width="2" stroke-linejoin="round"/><path d="M64 19 L90 24 L90 38" stroke="#ffd23f" stroke-width="2.5" fill="none"/><circle cx="90" cy="39" r="3" fill="#ffd23f"/>',
     // ---------- 얼굴 (눈 80,56 · 120.5,56) ----------
@@ -60,7 +60,7 @@
     bananaBunch: '<g filter="drop-shadow(0 0 3px #ffd23f)">' + carrotPath(30, 56, .95, -12) + carrotPath(40, 53, .95, 4) + carrotPath(50, 57, .9, 20) + '</g><path d="M34 84 q12 7 24 0" stroke="#ffd23f" stroke-width="4" fill="none" stroke-linecap="round"/>'
   };
   // 머리 아이템을 새 콩이 머리에 맞추는 변환 (예전 머리중심 60,68 -> 104,62, 1.15배)
-  const SLOT_TF = { head: 'translate(35.2 -16.7) scale(1.15)' };
+  const SLOT_TF = { head: 'translate(31 -11.7) scale(1.22)' };
   const BACK_BEHIND = { cape: 1, wings: 1, angel: 1, rainbowCape: 1 };
 
   // ---------- 마당 꾸미기 (홈 화면 배경 소품) ----------
