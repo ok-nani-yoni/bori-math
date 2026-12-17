@@ -714,7 +714,8 @@ function stkStep(id, d) {
   const r = same.indexOf(k);
   if (d > 0) {
     if (r >= 0 && r < same.length - 1) {
-      const ki = L.indexOf(k); L.splice(ki, 1); L.splice(L.indexOf(same[r + 1]), 0, k);
+      // 한 칸 앞으로: k를 빼면 뒤에 있던 같은 층 친구의 자리가 하나 당겨지므로 그 '다음' 자리에 넣는다
+      const ki = L.indexOf(k); L.splice(ki, 1); L.splice(L.indexOf(same[r + 1]) + 1, 0, k);
     } else if (layer === 'back') { k.layer = 'front'; }   // 캐릭터 뒤 맨 앞 → 캐릭터 앞(가장 가까이)
   } else {
     if (r > 0) {
@@ -820,9 +821,10 @@ function stkApplyStyle(id) {
 }
 // 겹침 순서(앞으로/뒤로)만 z-index로 반영한다
 function stkApplyZ() {
+  const zm = stkZMap();
   stkList().forEach(k => {
     const el = stkEl(k.id); if (!el) return;
-    el.style.zIndex = String(stkZOf(k.id));
+    el.style.zIndex = String(zm[k.id] || 150);
     el.dataset.layer = stkLayerOf(k);
   });
 }
