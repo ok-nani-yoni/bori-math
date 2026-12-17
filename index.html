@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="연산 온천">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=21">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -229,14 +229,42 @@ button:active{transform:translateY(2px) scale(.95)}
 .goal{display:grid;gap:6px;width:100%;font-size:16px;background:light-dark(#fff8e1,#24524e);text-align:left}
 .goal .meter{display:block}
 @media (max-width:360px){.shop{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* ---------- 스티커 꾸미기 ---------- */
+.scene .stats,.scene .bubble{position:relative;z-index:4}
+.scene .chars{z-index:1}
+.stkboard{position:absolute;inset:0;pointer-events:none;z-index:2}
+.stk{position:absolute;pointer-events:none;transform-origin:50% 50%}
+.stk .stkpic{width:100%;height:auto;display:block;overflow:visible;filter:drop-shadow(0 2px 2px #0001)}
+.stk.prev{opacity:.92;animation:pop .6s var(--spring)}
+.stkboard.edit .stk{pointer-events:auto;touch-action:none;cursor:grab}
+.stkboard.edit .stk.grab{cursor:grabbing}
+.stk.sel{outline:3px dashed var(--water);outline-offset:5px;border-radius:12px}
+.stkx{position:absolute!important;right:-16px;top:-16px;width:32px;height:32px;min-height:0;min-width:0;padding:0;border-radius:99px;background:var(--red);color:#fff;font-size:16px;line-height:32px;text-align:center;box-shadow:0 2px 6px #0004;z-index:5;font-family:Jua,sans-serif}
+.stkbtn{position:absolute;right:12px;bottom:12px;z-index:3;min-height:40px;font-size:15px;padding:6px 14px;border-radius:99px;background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line);font-family:Jua,sans-serif}
+.scene.editing .chars .capy,.scene.editing .chars .axo{animation:none}
+.scene.editing .chars{opacity:.98}
+.stkpanel{padding:14px 16px calc(24px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.stksel{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 var(--line)}
+.stksel .nm{font-size:16px;min-width:5em}
+.stksel button{min-height:40px;font-size:15px;padding:4px 12px;box-shadow:none;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-family:Jua,sans-serif}
+.stksel button.red{background:var(--red);color:#fff;border-color:var(--red)}
+.stklist{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:38vh;overflow-y:auto;overscroll-behavior:contain;padding:2px}
+.stkcell{display:grid;gap:2px;justify-items:center;padding:6px 3px;font-size:11.5px;line-height:1.15;border-radius:14px;border:2.5px solid transparent;background:var(--card);box-shadow:0 2px 0 var(--line);min-height:0;font-family:"Gowun Dodum",sans-serif;color:var(--ink)}
+.stkcell .stkpic{height:40px;width:auto;max-width:100%}
+.stkcell.on{border-color:var(--water);background:light-dark(#e9fbf5,#1f5c57)}
+.stkcell.try{border-color:var(--ban);transform:translateY(-2px)}
+.stkcell span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stkcard{display:flex;align-items:center;justify-content:center;width:100%;height:64px}
+.stkcard .stkpic{height:100%;width:auto;max-width:100%}
+.fb .who .stkpic{height:88px;width:auto;flex:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=20"></script>
-<script src="art.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="engine.js?v=21"></script>
+<script src="art.js?v=21"></script>
+<script src="app.js?v=21"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';

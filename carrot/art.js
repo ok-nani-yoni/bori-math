@@ -90,6 +90,36 @@
   }
   function props(wear) { return wear && wear.bg ? '<div class="props">' + prop(wear.bg) + '</div>' : ''; }
 
+  // ---------- 스티커: 아이템 하나를 그림 하나로 (가게 카드·스티커판·스티커함 공용) ----------
+  const BOX = {}; let msvg = null;
+  const slotOf = id => { const it = SHOP.find(x => x.id === id); return it ? it.slot : ''; };
+  function itemInner(id) {
+    if (P[id]) return { space: P[id].vb, inner: P[id].svg };
+    if (W[id]) return { space: '0 0 200 160', inner: W[id] };
+    return null;
+  }
+  const DEF_BOX = { head: [24, -14, 152, 94], face: [50, 30, 104, 76], neck: [58, 62, 90, 60], back: [20, 40, 160, 130], hand: [0, 30, 170, 130], bg: [0, 0, 200, 160] };
+  // 아이템 그림이 실제로 차지하는 자리를 재서 그 부분만 잘라 낸다 (아이템마다 크기가 달라도 똑같이 예쁘게)
+  function itemBox(id) {
+    if (BOX[id]) return BOX[id];
+    const d = itemInner(id); if (!d) return null;
+    let b = null;
+    try {
+      if (!msvg) { msvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); msvg.setAttribute('style', 'position:fixed;left:-9999px;top:0;width:200px;height:200px;opacity:0;pointer-events:none'); document.body.appendChild(msvg); }
+      msvg.setAttribute('viewBox', d.space); msvg.innerHTML = '<g>' + d.inner + '</g>';
+      const r = msvg.firstChild.getBBox();
+      if (r && r.width > 0 && r.height > 0) { const pad = Math.max(r.width, r.height) * .07 + 2; b = [r.x - pad, r.y - pad, r.width + pad * 2, r.height + pad * 2]; }
+    } catch (e) {}
+    return (BOX[id] = b || DEF_BOX[slotOf(id)] || [0, 0, 200, 160]);
+  }
+  function item(id) {
+    const d = itemInner(id); if (!d) return '';
+    return '<svg class="stkpic" viewBox="' + itemBox(id).map(n => Math.round(n * 10) / 10).join(' ') + '" aria-hidden="true">' + d.inner + '</svg>';
+  }
+  // 스티커를 처음 붙일 자리(화면 %)와 크기(화면 너비 %)
+  const STK_POS = { head: [50, 32], face: [50, 45], neck: [50, 58], back: [50, 54], hand: [34, 64], bg: [50, 50] };
+  const STK_W = { head: 26, face: 28, neck: 26, back: 30, hand: 20, bg: 30 };
+
   // 콩이: PNG 몸 + 꾸미기 SVG 레이어
   const KONGI_X = 42.4, KONGI_Y = 18.9, KONGI_W = 113.1, KONGI_H = 131.9;
   function capy(opts) {
@@ -172,5 +202,5 @@
   ];
   function rarity(it) { return it.need ? ['special', '특별'] : it.price >= 140 ? ['legend', '전설'] : it.price >= 50 ? ['rare', '희귀'] : ['common', '보통']; }
   const VIEW = { head: '34 -22 140 140', face: '58 34 104 84', neck: '62 70 84 64' };
-  root.Art = { VIEW, capy, axo, banana, prop, props, SHOP, SLOTS, rarity };
+  root.Art = { VIEW, capy, axo, banana, prop, props, item, STK_POS, STK_W, SHOP, SLOTS, rarity };
 })(this);

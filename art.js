@@ -83,6 +83,37 @@
   }
   function props(wear) { return wear && wear.bg ? '<div class="props">' + prop(wear.bg) + '</div>' : ''; }
 
+  // ---------- 스티커: 아이템 하나를 그림 하나로 (가게 카드·스티커판·스티커함 공용) ----------
+  const BOX = {}; let msvg = null;
+  const slotOf = id => { const it = SHOP.find(x => x.id === id); return it ? it.slot : ''; };
+  function itemInner(id) {
+    if (AXO_W[id]) return { space: '0 0 130 125', inner: AXO_W[id] };
+    if (P[id]) return { space: P[id].vb, inner: P[id].svg };
+    if (W[id]) return { space: '0 0 200 160', inner: W[id] };
+    return null;
+  }
+  const DEF_BOX = { head: [24, -14, 152, 94], face: [10, 44, 180, 76], neck: [30, 130, 140, 58], back: [0, 50, 200, 120], hand: [0, 58, 200, 102], bg: [0, 0, 200, 160], axo: [16, 0, 98, 96] };
+  // 아이템 그림이 실제로 차지하는 자리를 재서 그 부분만 잘라 낸다 (아이템마다 크기가 달라도 똑같이 예쁘게)
+  function itemBox(id) {
+    if (BOX[id]) return BOX[id];
+    const d = itemInner(id); if (!d) return null;
+    let b = null;
+    try {
+      if (!msvg) { msvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); msvg.setAttribute('style', 'position:fixed;left:-9999px;top:0;width:200px;height:200px;opacity:0;pointer-events:none'); document.body.appendChild(msvg); }
+      msvg.setAttribute('viewBox', d.space); msvg.innerHTML = '<g>' + d.inner + '</g>';
+      const r = msvg.firstChild.getBBox();
+      if (r && r.width > 0 && r.height > 0) { const pad = Math.max(r.width, r.height) * .07 + 2; b = [r.x - pad, r.y - pad, r.width + pad * 2, r.height + pad * 2]; }
+    } catch (e) {}
+    return (BOX[id] = b || DEF_BOX[slotOf(id)] || [0, 0, 200, 160]);
+  }
+  function item(id) {
+    const d = itemInner(id); if (!d) return '';
+    return '<svg class="stkpic" viewBox="' + itemBox(id).map(n => Math.round(n * 10) / 10).join(' ') + '" aria-hidden="true">' + d.inner + '</svg>';
+  }
+  // 스티커를 처음 붙일 자리(화면 %)와 크기(화면 너비 %)
+  const STK_POS = { head: [50, 30], face: [50, 43], neck: [50, 56], back: [50, 52], hand: [33, 62], bg: [50, 50], axo: [70, 72] };
+  const STK_W = { head: 26, face: 28, neck: 26, back: 30, hand: 20, bg: 30, axo: 20 };
+
   // ---------- 새 그림(PNG) ----------
   const IMG = { bori: 'assets/bori-idle.png', boriHappy: 'assets/bori-happy.png', mongle: 'assets/mongle.png', banana: 'assets/banana.png' };
   // 보리 그림은 200x284(좌표)이고, 모자·천사링이 머리 위로 올라갈 자리를 위쪽에 비워 둔다
@@ -184,5 +215,5 @@
   ];
   function rarity(it) { return it.need ? ['special', '특별'] : it.price >= 140 ? ['legend', '전설'] : it.price >= 50 ? ['rare', '희귀'] : ['common', '보통']; }
   const VIEW = { head: '0 -56 200 190', face: '0 36 200 140', neck: '16 96 168 150', back: '0 55 200 245', hand: '0 150 200 200' };
-  root.Art = { VIEW, capy, axo, banana, prop, props, SHOP, SLOTS, rarity };
+  root.Art = { VIEW, capy, axo, banana, prop, props, item, STK_POS, STK_W, SHOP, SLOTS, rarity };
 })(this);

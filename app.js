@@ -4,7 +4,7 @@
 const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
-const APP_VER = '12.17-새 캐릭터';
+const APP_VER = '12.17-스티커';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 10, MASTER_OK = 9;  // 최근 10문제 중 9문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -20,7 +20,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- 저장 ----------
 function fresh() {
   return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true }, bananas: 0, streak: { count: 0, last: '' },
-    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], equip: {} }, diagDone: false };
+    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], stickers: [], equip: {}, stk: 2 }, diagDone: false };
 }
 let mem = null;
 function load() {
@@ -32,6 +32,8 @@ let S = load();
 if (!S.perDay10) { S.settings.perDay = 10; S.perDay10 = true; save(); }
 // 12/17: 꾸미기를 부위별로 여러 개 입을 수 있게 (예전 기록 옮기기)
 if (typeof S.items.equip === 'string') { const old = S.items.equip; S.items.equip = {}; if (old) S.items.equip[old === 'scarf' ? 'neck' : 'head'] = old; save(); }
+// 12/17: 부위별로 하나씩 입던 꾸미기 → 캐릭터·마당 위에 자유롭게 붙이는 스티커로 (한 번만 옮긴다)
+stkMigrate();
 if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
 // 12/17: 학년 기록 (처음엔 2026학년도 4학년, 어른용 화면에서 바꿀 수 있음)
 if (!S.grade) { S.grade = { g: 4, sy: 2026 }; save(); }
@@ -137,6 +139,7 @@ function buildWeekly() {
 let session = null;
 function go(view, arg) {
   if (view !== 'play') session = null;
+  if (view !== 'home') stkEdit = false;
   window.scrollTo(0, 0);
   ({ home, onboard, map, shop, parent, result, play })[view](arg);
   animateIn();
@@ -175,7 +178,7 @@ function bgmBtn() { const o = bgmOn(), l = o ? '배경음악 끄기' : '배경�
 function onboard(step) {
   step = step || 1;
   if (step === 1) {
-    $app.innerHTML = '<div class="scene"><div class="chars">' + A.capy() + A.axo({ cheer: true, wear: S.items.equip }) + '</div><div class="pool"></div></div>' +
+    $app.innerHTML = '<div class="scene"><div class="chars">' + A.capy() + A.axo({ cheer: true }) + '</div><div class="pool"></div></div>' +
       '<div class="pad stack"><h1>안녕! 나는 카피바라 보리야</h1><p>옆에 있는 친구는 우파루파 몽글이. 우리랑 같이 하루 10분씩 연산 온천에서 놀자! 문제를 맞힐 때마다 바나나를 모을 수 있어.</p>' +
       '<label class="muted" for="nm">뭐라고 불러 줄까? (이 기기에만 저장돼요)</label><input id="nm" maxlength="10" autocomplete="off" placeholder="이름이나 별명">' +
       '<button class="main" id="next">시작하기</button></div>';
@@ -184,7 +187,7 @@ function onboard(step) {
     document.getElementById('next').onclick = () => { S.name = nm.value.trim().slice(0, 10) || '친구'; save(); onboard(2); };
     return;
   }
-  $app.innerHTML = '<div class="pad stack" style="padding-top:28px"><div class="center">' + A.axo({ cheer: true, wear: S.items.equip }) + '</div>' +
+  $app.innerHTML = '<div class="pad stack" style="padding-top:28px"><div class="center">' + A.axo({ cheer: true }) + '</div>' +
     '<h2>먼저 실력 확인을 해 볼게!</h2><p>쉬운 문제부터 조금씩 어려워져. 틀려도 괜찮아. ' + esc(S.name) + '한테 딱 맞는 곳에서 시작하려고 보는 거야.</p>' +
     '<p class="muted">5분쯤 걸려요. 모르는 문제는 빈칸 그대로 확인을 눌러 넘어가도 돼요.</p>' +
     '<button class="main" id="go">실력 확인 시작</button></div>';
@@ -201,16 +204,25 @@ function home() {
   const msg = done ? '오늘 몫 끝! 바나나 냠냠. 더 하고 싶으면 지도에서 골라 봐.' :
     wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
     dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
-  $app.innerHTML = '<div class="scene"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + bgmBtn() + '</div>' +
+  $app.innerHTML = (stkEdit ? '<div class="top"><button class="x" id="stkBack" aria-label="닫기">←</button><h2 class="grow" style="margin:0;font-size:22px">스티커 꾸미기</h2><button class="main" id="stkDone" style="min-height:44px;font-size:18px;padding:6px 18px">완료</button></div>' : '') +
+    '<div class="scene' + (stkEdit ? ' editing' : '') + '"><div class="stats">' + streakPill() + '<span class="jua" style="font-size:20px">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + bgmBtn() + '</div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
-    A.props(S.items.equip) + '<div class="chars"><span class="pop">' + A.capy({ wear: S.items.equip, mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done, wear: S.items.equip }) + '</div><div class="pool"></div></div>' +
-    '<div class="menu">' +
+    '<div class="chars"><span class="pop">' + A.capy({ mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div>' + stkBoardHTML() +
+    (stkEdit ? '' : '<button class="stkbtn" id="stkbtn" type="button">✨ 스티커 꾸미기</button>') + '</div>' +
+    (stkEdit ? stkPanelHTML() : '<div class="menu">' +
     (S.gradeUp ? '<button class="goal" id="gup" style="background:light-dark(#e9fbf5,#1f5c57)">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 바나나 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
     '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게' + (shopNew() ? ' <span class="dot">N</span>' : '') + '</button></div>' +
     goalHTML() +
-    '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>';
+    '<button class="ghost" id="parent">어른용 화면</button><p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>');
+  if (stkEdit) {
+    stkBind(); stkBindPanel();
+    document.getElementById('stkDone').onclick = () => { stkEdit = false; stkSel = null; save(); sYay(); go('home'); };
+    document.getElementById('stkBack').onclick = () => { stkEdit = false; stkSel = null; go('home'); };
+    return;
+  }
+  document.getElementById('stkbtn').onclick = () => { stkEdit = true; stkSel = null; sTap(); home(); };
   document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
   document.getElementById('map').onclick = () => go('map');
@@ -435,7 +447,7 @@ function updateReview(id, ok) {
 const CHEERS = ['좋아! 바나나 하나 더!', '정답! 보리가 신났어!', '와, 척척이다!', '맞았어! 온천물이 따뜻해졌어.', '최고야!'];
 function showGood() {
   const fb = document.createElement('div'); fb.className = 'fb good';
-  fb.innerHTML = '<div class="who">' + A.capy({ wear: S.items.equip, mood: 'happy' }) + '<div class="ans">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div>';
+  fb.innerHTML = '<div class="who">' + A.capy({ mood: 'happy' }) + '<div class="ans">' + CHEERS[Math.floor(Math.random() * CHEERS.length)] + '</div></div>';
   document.body.appendChild(fb); confetti(14);
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('glow');
   setTimeout(() => closeFb(fb, next), 1000);
@@ -444,7 +456,7 @@ function showBad(p, tag) {
   const T = E.TAGS[tag] || E.TAGS.slip;
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('shake');
   const fb = document.createElement('div'); fb.className = 'fb';
-  fb.innerHTML = '<div class="who">' + A.axo({ cheer: true, wear: S.items.equip }) + '<div><div class="muted">정답은</div><div class="ans">' + esc(E.questionText(p)) + ' = ' + esc(E.answerText(p)) + '</div></div></div>' +
+  fb.innerHTML = '<div class="who">' + A.axo({ cheer: true }) + '<div><div class="muted">정답은</div><div class="ans">' + esc(E.questionText(p)) + ' = ' + esc(E.answerText(p)) + '</div></div></div>' +
     '<p><span class="tag">' + esc(T.label) + '</span> ' + esc(T.tip) + '</p><p class="muted">몽글이: 괜찮아! 이 문제는 이따가 한 번 더 나올 거야.</p>' +
     '<button class="main" id="fbNext" style="width:100%">알겠어!</button>';
   document.body.appendChild(fb);
@@ -489,7 +501,7 @@ function finishSession() {
 function quitAsk() {
   if (document.querySelector('.fb')) return;
   const fb = document.createElement('div'); fb.className = 'fb';
-  fb.innerHTML = '<div class="who">' + A.axo({ wear: S.items.equip }) + '<div class="ans" style="font-size:22px">여기서 그만할까? 푼 문제는 기록돼.</div></div><div class="row" style="margin-top:12px"><button class="grow" id="no">계속하기</button><button class="grow main" id="yes">그만하기</button></div>';
+  fb.innerHTML = '<div class="who">' + A.axo() + '<div class="ans" style="font-size:22px">여기서 그만할까? 푼 문제는 기록돼.</div></div><div class="row" style="margin-top:12px"><button class="grow" id="no">계속하기</button><button class="grow main" id="yes">그만하기</button></div>';
   document.body.appendChild(fb);
   document.getElementById('no').onclick = () => fb.remove();
   document.getElementById('yes').onclick = () => { fb.remove(); if (session && session.type === 'diag') { finishDiag(); } else { save(); go('home'); } };
@@ -552,7 +564,7 @@ function result(o) {
   const pct = o.tot ? Math.round(o.ok / o.tot * 100) : 0;
   const un = (o.unlocked || []).map(id => E.STAGE[id].name);
   const f = E.STAGE[focusStage()];
-  $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center pop">' + A.capy({ wear: S.items.equip, mood: 'happy' }) + '</div>' +
+  $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center pop">' + A.capy({ mood: 'happy' }) + '</div>' +
     '<h2 class="center">' + (o.kind === 'weekly' ? '주간 점검 끝!' : '오늘 몫 완료!') + '</h2>' +
     '<div class="kpis"><div><b>' + o.ok + '/' + o.tot + '</b>맞힘</div><div><b>' + (o.earned || 0) + '</b>바나나</div><div><b>' + S.streak.count + '일</b>연속</div></div>' +
     (un.length ? '<div class="card center"><h3>새 단계 열림!</h3><p>' + un.map(esc).join(', ') + ' 익힘 완료. 보너스 바나나 10개!</p></div>' : '') +
@@ -583,6 +595,147 @@ function map() {
   });
 }
 
+// ---------- 스티커 꾸미기 (산 아이템을 캐릭터·마당 위에 자유롭게) ----------
+let stkEdit = false, stkSel = null;
+function stkList() {
+  if (!Array.isArray(S.items.stickers)) S.items.stickers = [];
+  const num = (v, d) => isFinite(+v) ? +v : d;
+  S.items.stickers.forEach(k => { k.x = num(k.x, 50); k.y = num(k.y, 50); k.s = num(k.s, 1); k.r = num(k.r, 0); });
+  return S.items.stickers;
+}
+function stkOf(id) { return stkList().find(k => k.id === id); }
+function stkPlaced() { const o = {}; stkList().forEach(k => { o[k.id] = k; }); return o; }
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+// 예전 부위별 착용(equip)을 스티커로 한 번만 옮긴다. 입고 있던 것이 사라지지 않게.
+function stkMigrate() {
+  if (!S.items || typeof S.items !== 'object') S.items = { owned: [], stickers: [], equip: {}, stk: 2 };
+  if (!Array.isArray(S.items.owned)) S.items.owned = [];
+  if (!Array.isArray(S.items.stickers)) S.items.stickers = [];
+  if (S.items.stk === 2) return;
+  const eq = S.items.equip || {};
+  Object.keys(eq).forEach(slot => {
+    const id = eq[slot]; if (!id || S.items.stickers.some(k => k.id === id)) return;
+    const p = (A.STK_POS && A.STK_POS[slot]) || [50, 50];
+    S.items.stickers.push({ id: id, x: p[0], y: p[1], s: 1, r: 0 });
+  });
+  S.items.equip = {}; S.items.stk = 2; save();
+}
+// 가진 스티커 하나를 스티커판에 붙인다 (이미 붙어 있으면 그대로 둔다)
+function stkPlace(id) {
+  const it = A.SHOP.find(x => x.id === id);
+  if (!it || S.items.owned.indexOf(id) < 0) return;
+  if (!stkOf(id)) {
+    const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50];
+    let h = 0; for (const c of id) h += c.charCodeAt(0);
+    stkList().push({ id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0 });
+  }
+  stkSel = id; save();
+}
+// 스티커판에서만 떼고 보유 목록(owned)에는 그대로 남긴다
+function stkUnstick(id) { S.items.stickers = stkList().filter(k => k.id !== id); if (stkSel === id) stkSel = null; save(); }
+function stkMove(id, d) {
+  const L = stkList(), i = L.findIndex(k => k.id === id); if (i < 0) return;
+  const k = L.splice(i, 1)[0]; if (d > 0) L.push(k); else L.unshift(k); save();
+}
+function stkScale(id, mul) { const k = stkOf(id); if (!k) return; k.s = clampN(Math.round((k.s || 1) * mul * 100) / 100, .45, 3); save(); }
+function stkRot(id) { const k = stkOf(id); if (!k) return; k.r = ((Math.round(k.r || 0) + 15) % 360 + 360) % 360; save(); }
+function stkW(id) { const it = A.SHOP.find(x => x.id === id); const k = stkOf(id); return ((A.STK_W && it && A.STK_W[it.slot]) || 24) * ((k && k.s) || 1); }
+function stkBoardHTML(extra) {
+  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkList().map((k, i) => {
+    const pic = A.item(k.id); if (!pic) return '';
+    const on = stkEdit && stkSel === k.id;
+    return '<div class="stk' + (on ? ' sel' : '') + '" data-stk="' + esc(k.id) + '" style="left:' + k.x.toFixed(1) + '%;top:' + k.y.toFixed(1) + '%;width:' + stkW(k.id).toFixed(1) + '%;transform:translate(-50%,-50%) rotate(' + (k.r || 0) + 'deg);z-index:' + (i + 1) + '">' + pic +
+      (on ? '<button class="stkx" data-unstick="' + esc(k.id) + '" aria-label="떼기">✕</button>' : '') + '</div>';
+  }).join('') + (extra || '') + '</div>';
+}
+function stkMarkSel() {
+  const board = document.getElementById('board'); if (!board) return;
+  board.querySelectorAll('.stk').forEach(el => {
+    const on = el.dataset.stk === stkSel;
+    el.classList.toggle('sel', on);
+    const x = el.querySelector('.stkx');
+    if (on && !x) el.insertAdjacentHTML('beforeend', '<button class="stkx" data-unstick="' + esc(el.dataset.stk) + '" aria-label="떼기">✕</button>');
+    if (!on && x) x.remove();
+  });
+  stkBindUnstick();
+}
+function stkBindUnstick() {
+  const board = document.getElementById('board'); if (!board) return;
+  board.querySelectorAll('[data-unstick]').forEach(b => b.onclick = e => { e.stopPropagation(); sTap(); stkUnstick(b.dataset.unstick); home(); });
+}
+function stkBind() {
+  const board = document.getElementById('board'); if (!board || !stkEdit) return;
+  let drag = null;
+  board.querySelectorAll('.stk').forEach(el => {
+    el.addEventListener('pointerdown', e => {
+      if (!stkEdit) return;
+      if (e.target.closest('[data-unstick]')) return;
+      const k = stkOf(el.dataset.stk); if (!k) return;
+      e.preventDefault();
+      if (stkSel !== k.id) { stkSel = k.id; stkMarkSel(); stkPanelSync(); }
+      const r = board.getBoundingClientRect();
+      drag = { id: k.id, r: r, ox: k.x - ((e.clientX - r.left) / r.width) * 100, oy: k.y - ((e.clientY - r.top) / r.height) * 100, el: el };
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+      el.classList.add('grab');
+    });
+    el.addEventListener('pointermove', e => {
+      if (!drag || drag.id !== el.dataset.stk) return;
+      e.preventDefault();
+      const k = stkOf(drag.id); if (!k) return;
+      k.x = clampN(((e.clientX - drag.r.left) / drag.r.width) * 100 + drag.ox, -4, 104);
+      k.y = clampN(((e.clientY - drag.r.top) / drag.r.height) * 100 + drag.oy, -4, 104);
+      el.style.left = k.x.toFixed(1) + '%'; el.style.top = k.y.toFixed(1) + '%';
+    });
+    const end = () => { if (!drag) return; drag = null; el.classList.remove('grab'); save(); };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+  });
+  stkBindUnstick();
+}
+function stkPanelInner() {
+  const placed = stkPlaced(), sel = stkSel ? A.SHOP.find(x => x.id === stkSel) : null;
+  return (sel && placed[sel.id]
+    ? '<div class="stksel"><span class="nm grow"><b class="jua">' + esc(sel.name) + '</b></span>' +
+      '<button data-stkact="small">작게</button><button data-stkact="big">크게</button>' +
+      '<button data-stkact="rot">돌리기</button><button data-stkact="front">앞으로</button><button data-stkact="back">뒤로</button>' +
+      '<button class="red" data-stkact="off">떼기 ✕</button></div>'
+    : '<p class="muted" style="margin:0">붙인 스티커를 손가락으로 끌어 옮겨 보세요. 아래 스티커함에서 톡 누르면 붙어요.</p>') +
+    '<div class="row" style="justify-content:space-between;padding:0 2px"><b class="jua" style="font-size:18px">내 스티커함</b><span class="muted">붙인 스티커 ' + Object.keys(placed).length + ' / ' + S.items.owned.length + '개</span></div>' +
+    (S.items.owned.length
+      ? '<div class="stklist">' + S.items.owned.map(id => {
+          const it = A.SHOP.find(x => x.id === id); if (!it) return '';
+          const pic = A.item(id); if (!pic) return '';
+          const on = !!placed[id];
+          return '<button class="stkcell' + (on ? ' on' : '') + (stkSel === id ? ' try' : '') + '" data-pick="' + esc(id) + '" aria-pressed="' + on + '">' + pic +
+            '<span>' + esc(it.name) + (on ? ' ✓' : '') + '</span></button>';
+        }).join('') + '</div>'
+      : '<p class="muted" style="margin:0">아직 모은 스티커가 없어요. 꾸미기 가게에서 하나 사 볼까요?</p>');
+}
+function stkPanelHTML() { return '<div class="stkpanel" id="stkpanel">' + stkPanelInner() + '</div>'; }
+function stkPanelSync() { const p = document.getElementById('stkpanel'); if (!p) return; p.innerHTML = stkPanelInner(); stkBindPanel(); }
+function stkBindPanel() {
+  const p = document.getElementById('stkpanel'); if (!p) return;
+  p.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+    const id = b.dataset.pick; sTap();
+    if (stkOf(id)) {
+      stkSel = id; stkMarkSel(); stkPanelSync();
+      const sc = document.querySelector('.scene'); if (sc) sc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } else { stkPlace(id); home(); }
+  });
+  p.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => {
+    const a = b.dataset.stkact, id = stkSel; if (!id) return;
+    sTap();
+    if (a === 'small') stkScale(id, 1 / 1.25);
+    else if (a === 'big') stkScale(id, 1.25);
+    else if (a === 'rot') stkRot(id);
+    else if (a === 'front') stkMove(id, 1);
+    else if (a === 'back') stkMove(id, -1);
+    else if (a === 'off') stkUnstick(id);
+    home();
+  });
+}
+
 // ---------- 꾸미기 가게 ----------
 function masteredCount() { return E.STAGES.filter(x => st(x.id).mastered).length; }
 function needMet(it) { if (!it.need) return true; if (it.need.streak) return (S.bestStreak || 0) >= it.need.streak; if (it.need.mastered) return masteredCount() >= it.need.mastered; return false; }
@@ -602,53 +755,60 @@ const BOX_PRICE = 30;
 function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
 function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
 let shopTab = 'all', tryId = '';
+// 가게 미리보기: 아직 안 붙인 스티커를 붙일 자리에 살짝 보여 준다
+function stkPreview(it) {
+  if (!it || stkOf(it.id)) return '';
+  const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50], w = (A.STK_W && A.STK_W[it.slot]) || 24;
+  return '<div class="stk prev" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' + A.item(it.id) + '</div>';
+}
 function shop() {
   const got = grantSpecials();
-  const own = S.items.owned, eq = S.items.equip;
-  const wear = Object.assign({}, eq); let tryIt = null;
-  if (tryId) { tryIt = A.SHOP.find(x => x.id === tryId); if (tryIt) wear[tryIt.slot] = tryIt.id; }
+  const own = S.items.owned, placed = stkPlaced();
+  let tryIt = tryId ? A.SHOP.find(x => x.id === tryId) : null;
+  if (!tryIt) tryId = '';
   const total = A.SHOP.length, have = A.SHOP.filter(it => own.includes(it.id)).length;
   const list = A.SHOP.filter(it => shopTab === 'all' || it.slot === shopTab);
   const boxOk = S.lastBox !== today() && boxPool().length > 0;
   let tryBar = '';
   if (tryIt) {
-    const mine = own.includes(tryIt.id), [rc, rn] = A.rarity(tryIt);
-    tryBar = '<div class="trybar"><span><span class="rar ' + rc + '">' + rn + '</span> <b>' + esc(tryIt.name) + '</b> ' + (mine ? '' : '입어 보는 중') + '</span>' +
-      (mine ? '<button class="main" data-eq="' + tryIt.id + '">' + (eq[tryIt.slot] === tryIt.id ? '벗기' : '입기') + '</button>' :
+    const mine = own.includes(tryIt.id), on = mine && !!placed[tryIt.id], rr = A.rarity(tryIt), rc = rr[0], rn = rr[1];
+    tryBar = '<div class="trybar"><span class="grow"><span class="rar ' + rc + '">' + rn + '</span> <b>' + esc(tryIt.name) + '</b>' +
+      '<span class="muted" style="display:block;font-size:13px">' + (mine ? (on ? '스티커판에 붙어 있어요' : '스티커함에 있어요. 붙여 볼까?') : '마음에 들면 사서 스티커판에 붙여요') + '</span></span>' +
+      (mine ? (on ? '<button data-off="' + tryIt.id + '">떼기</button>' : '<button class="main" data-stick="' + tryIt.id + '">붙이기</button>') :
         tryIt.need ? '<span class="muted">' + esc(tryIt.hint) + ' (' + needProgress(tryIt) + ')</span>' :
           '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
   }
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + bgmBtn() + '</div>' +
-    '<div class="scene mini">' + A.props(wear) + '<div class="chars"><span class="pop" id="dress">' + A.capy({ wear, mood: 'happy' }) + '</span><span class="pop" id="dressAxo">' + A.axo({ wear, cheer: true }) + '</span></div><div class="pool"></div></div>' +
+    '<div class="scene mini"><div class="chars"><span class="pop">' + A.capy({ mood: 'happy' }) + '</span>' + A.axo({ cheer: true }) + '</div><div class="pool"></div>' + stkBoardHTML(stkPreview(tryIt)) + '</div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
     '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
       (boxOk ? '하루 한 번! 아직 없는 꾸미기 하나가 나와요' : boxPool().length ? '오늘은 열었어요. 내일 또 만나요!' : '상자에 넣을 꾸미기를 다 모았어요!') + '</small></span>' + (boxOk ? '<span>' + A.banana(18) + ' ' + BOX_PRICE + '</span>' : '') + '</button>' +
     '<div class="tabs">' + [['all', '전체']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
     '<div class="shop">' + list.map(it => {
-      const mine = own.includes(it.id), on = eq[it.slot] === it.id, [rc, rn] = A.rarity(it), lock = it.need && !mine;
-      const pic = it.slot === 'bg' ? '<div class="propbox">' + A.prop(it.id, true) + '</div>' : it.slot === 'axo' ? A.axo({ wear: { axo: it.id }, cheer: true }) : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy', view: A.VIEW[it.slot] });
+      const mine = own.includes(it.id), on = mine && !!placed[it.id], rr = A.rarity(it), rc = rr[0], rn = rr[1], lock = it.need && !mine;
       return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' +
-        '<span class="rar ' + rc + '">' + rn + '</span>' + pic + '<b class="jua">' + esc(it.name) + '</b>' +
-        '<span class="price">' + (on ? '입는 중 ✓' : mine ? '가지고 있어요' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
+        '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
+        '<span class="price">' + (on ? '붙임 ✓' : mine ? '스티커함에 있음' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
     }).join('') + '</div>';
   document.getElementById('back').onclick = () => { tryId = ''; go('home'); };
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; shop(); });
   document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
     const it = A.SHOP.find(x => x.id === b.dataset.try);
-    if (own.includes(it.id) && tryId === it.id) { toggleEquip(it); return; }
+    // 보고 있던 스티커를 또 누르면 붙이기/떼기
+    if (own.includes(it.id) && tryId === it.id) { if (stkOf(it.id)) stkUnstick(it.id); else stkPlace(it.id); sTap(); shop(); return; }
     tryId = it.id; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(A.SHOP.find(x => x.id === b.dataset.buy)));
-  document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => toggleEquip(A.SHOP.find(x => x.id === b.dataset.eq)));
+  document.querySelectorAll('[data-stick]').forEach(b => b.onclick = () => { stkPlace(b.dataset.stick); sTap(); shop(); });
+  document.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { stkUnstick(b.dataset.off); sTap(); shop(); });
   document.getElementById('box').onclick = openBox;
   if (got.length) setTimeout(() => celebrate(got[0], '특별 선물을 받았어!'), 300);
 }
-function toggleEquip(it) { const eq = S.items.equip; if (eq[it.slot] === it.id) delete eq[it.slot]; else eq[it.slot] = it.id; save(); sTap(); shop(); }
 function buy(it) {
   if (!it || it.need || S.items.owned.includes(it.id) || S.bananas < it.price) return;
-  S.bananas -= it.price; S.items.owned.push(it.id); S.items.equip[it.slot] = it.id; tryId = it.id; save();
-  shop(); celebrate(it, '새 꾸미기를 샀어!');
+  S.bananas -= it.price; S.items.owned.push(it.id); tryId = it.id; save();
+  shop(); celebrate(it, '새 스티커를 샀어!', true);
 }
 function openBox() {
   const pool = boxPool(); if (!pool.length || S.lastBox === today() || S.bananas < BOX_PRICE) return;
@@ -656,17 +816,20 @@ function openBox() {
   const it = pool[Math.floor(Math.random() * pool.length)];
   S.items.owned.push(it.id); save();
   const b = document.getElementById('box'); b.classList.add('shakebox'); sTap();
-  setTimeout(() => { tryId = it.id; shop(); celebrate(it, '상자에서 나왔어!'); }, 900);
+  setTimeout(() => { tryId = it.id; shop(); celebrate(it, '상자에서 나왔어!', true); }, 900);
 }
-function celebrate(it, title) {
+function celebrate(it, title, fresh) {
   sYay(); confetti(22);
   const fb = document.createElement('div'); fb.className = 'fb good';
-  const pic = it.slot === 'bg' ? '<div class="propbox" style="width:110px">' + A.prop(it.id, true) + '</div>' : it.slot === 'axo' ? A.axo({ wear: { axo: it.id }, cheer: true }) : A.capy({ wear: { [it.slot]: it.id }, mood: 'happy' });
-  const [rc, rn] = A.rarity(it);
-  fb.innerHTML = '<div class="who">' + pic + '<div><div class="muted">' + esc(title) + '</div><div class="ans">' + esc(it.name) + '</div><span class="rar ' + rc + '">' + rn + '</span></div></div>' +
-    '<button class="main" id="fbNext" style="width:100%;margin-top:12px">' + (S.items.equip[it.slot] === it.id ? '좋아!' : '바로 입어 볼래!') + '</button>';
+  const rr = A.rarity(it), rc = rr[0], rn = rr[1];
+  fb.innerHTML = '<div class="who">' + A.item(it.id) + '<div><div class="muted">' + esc(title) + '</div><div class="ans">' + esc(it.name) + '</div><span class="rar ' + rc + '">' + rn + '</span></div></div>' +
+    (fresh
+      ? '<div class="row" style="margin-top:12px;gap:8px"><button class="main grow" id="fbStick">지금 바로 붙이기</button><button class="grow" id="fbNext">스티커함에 넣기</button></div>'
+      : '<button class="main" id="fbNext" style="width:100%;margin-top:12px">좋아!</button>');
   document.body.appendChild(fb);
-  document.getElementById('fbNext').onclick = () => { if (S.items.equip[it.slot] !== it.id) { S.items.equip[it.slot] = it.id; save(); } closeFb(fb, shop); };
+  document.getElementById('fbNext').onclick = () => closeFb(fb, shop);
+  const sb = document.getElementById('fbStick');
+  if (sb) sb.onclick = () => { sTap(); stkPlace(it.id); closeFb(fb, () => { stkEdit = true; go('home'); }); };
 }
 
 // ---------- 어른용 화면 ----------
@@ -714,7 +877,7 @@ function parent() {
   document.getElementById('cp').onclick = async () => { try { await navigator.clipboard.writeText(bk.value); document.getElementById('bkMsg').textContent = '복사했어요.'; } catch (e) { bk.select(); document.getElementById('bkMsg').textContent = '글이 선택됐어요. 길게 눌러 복사해 주세요.'; } };
   const bkMsg = t => { document.getElementById('bkMsg').textContent = t; };
   // 기록 글을 검사해서 복원한다. 맞으면 true
-  const restore = txt => { let o; try { o = JSON.parse(txt); } catch (e) { return false; } if (!o || typeof o !== 'object' || o.v !== 1 || (o.app && o.app !== 'bori')) return false; delete o.app; S = Object.assign(fresh(), o); save(); return true; };
+  const restore = txt => { let o; try { o = JSON.parse(txt); } catch (e) { return false; } if (!o || typeof o !== 'object' || o.v !== 1 || (o.app && o.app !== 'bori')) return false; delete o.app; S = Object.assign(fresh(), o); stkMigrate(); save(); return true; };
   document.getElementById('imp').onclick = () => { if (restore(bk.value)) { bkMsg('불러왔어요.'); setTimeout(parent, 600); } else bkMsg('기록 형식이 아니에요.'); };
   document.getElementById('bkSave').onclick = async () => {
     const name = 'bori-backup-' + today() + '.json';
