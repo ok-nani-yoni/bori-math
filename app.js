@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = '12.26-학습리포트';
+const APP_VER = '12.27-설정에서소리';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -226,27 +226,18 @@ function streakHint() {
   if (!S.streak.count) return '3일 연속이면 보너스 바나나 15개, 7일이면 40개!';
   return nx ? '🔥 연속 ' + S.streak.count + '일 · ' + nx.d + '일 되면 보너스 바나나 ' + nx.n + '개!' : '🔥 연속 ' + S.streak.count + '일 · 최고 기록이야!';
 }
-// 배경음악: S.settings.bgmVol(0=끔, .25=작게, .55=보통, 1=크게). 위쪽 🎵/🔇 버튼은 끄고 켜기(이전 음량으로 복구)
+// 배경음악: S.settings.bgmVol(0=끔, .25=작게, .55=보통, 1=크게). 켜고 끄기·음량은 모두 ⚙️ 설정 화면에서 바꾼다
 function bgmVol() { return S.settings.bgmVol || 0; }
 function bgmOn() { return bgmVol() > 0; }
-function bgmBtn() { const o = bgmOn(), l = o ? '배경음악 끄기' : '배경음악 켜기'; return '<button class="bgmt' + (o ? '' : ' off') + '" data-bgm="1" type="button" aria-pressed="' + o + '" aria-label="' + l + '" title="' + l + '">' + (o ? '🎵' : '🔇') + '</button>'; }
 function gearBtn() { return '<button class="bgmt" id="gear" type="button" aria-label="설정" title="설정">⚙️</button>'; }
 function applyBgm() {
   const on = bgmOn(), v = bgmVol();
   if (window.__bgm) window.__bgm.apply(on, v);
-  document.querySelectorAll('[data-bgm]').forEach(b => { const l = on ? '배경음악 끄기' : '배경음악 켜기'; b.textContent = on ? '🎵' : '🔇'; b.setAttribute('aria-label', l); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = l; b.classList.toggle('off', !on); });
 }
 function syncVolChips() {
   document.querySelectorAll('[data-vol]').forEach(b => { const v = b.dataset.vol === 'bgm' ? S.settings.bgmVol : S.settings.sfxVol, on = VOL_VALS[+b.dataset.i] === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
 }
-function toggleBgm() {
-  if (bgmOn()) { S.settings.bgmPrev = bgmVol(); S.settings.bgmVol = 0; }
-  else { S.settings.bgmVol = (S.settings.bgmPrev > 0 && VOL_VALS.indexOf(S.settings.bgmPrev) >= 0) ? S.settings.bgmPrev : 0.55; }
-  save(); applyBgm(); syncVolChips(); // 설정 화면에서 🎵을 눌러도 4단계 칩 표시가 같이 맞춰진다
-}
 document.addEventListener('click', e => {
-  const b = e.target && e.target.closest ? e.target.closest('[data-bgm]') : null;
-  if (b) { e.preventDefault(); toggleBgm(); return; }
   const g = e.target && e.target.closest ? e.target.closest('#gear') : null;
   if (g) { e.preventDefault(); sTap(); go('settings'); }
 });
@@ -284,7 +275,7 @@ function home() {
     wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
     dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
   $app.innerHTML = (stkEdit ? '<div class="top"><button class="x" id="stkBack" aria-label="닫기">←</button><h2 class="grow" style="margin:0;font-size:22px">스티커 꾸미기</h2><button class="main" id="stkDone" style="min-height:44px;font-size:18px;padding:6px 18px">완료</button></div>' : '') +
-    stkPageBarHTML() + '<div class="scene pg' + stkPage + (stkEdit ? ' editing' : '') + '"><div class="stats">' + streakPill() + '<span class="jua greet">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '<span class="topbtns">' + bgmBtn() + gearBtn() + '</span></div>' +
+    stkPageBarHTML() + '<div class="scene pg' + stkPage + (stkEdit ? ' editing' : '') + '"><div class="stats">' + streakPill() + '<span class="jua greet">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '<span class="topbtns">' + gearBtn() + '</span></div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
     '<div class="chars"><span class="pop">' + A.capy({ mood: done ? 'happy' : '' }) + '</span>' + A.axo({ cheer: done }) + '</div><div class="pool"></div>' + stkBoardHTML() +
     '</div>' +
@@ -372,7 +363,7 @@ function play() {
   const label = s.type === 'diag' ? '실력 확인 · 모르면 빈칸으로 확인' : s.type === 'weekly' ? '주간 점검' : s.type === 'retry' ? '다시 도전' : p.review ? '복습 문제' : E.STAGE[p.stage].name;
   const pct = s.type === 'diag' ? Math.min(100, Math.round((Date.now() - s.start) / DIAG_MS * 100)) : Math.round(s.idx / s.n * 100);
   const count = s.type === 'diag' ? '' : (s.idx + 1) + ' / ' + s.n;
-  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="그만하기">✕</button><div class="prog"><i style="width:' + pct + '%"></i></div>' + bananaPill() + bgmBtn() + '</div>' +
+  $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="그만하기">✕</button><div class="prog"><i style="width:' + pct + '%"></i></div>' + bananaPill() + '</div>' +
     '<div class="qhead"><span>' + esc(label) + '</span><span>' + count + '</span></div>' +
     '<div class="qarea" id="qa">' + problemHTML(p) + '</div>' + keysHTML(p);
   bindPlay(p);
@@ -685,7 +676,7 @@ function result(o) {
 // ---------- 단계 지도 ----------
 function map() {
   const f = focusStage();
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">단계 지도</h2>' + bananaPill() + bgmBtn() + '</div>' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">단계 지도</h2>' + bananaPill() + '</div>' +
     '<p class="pad muted" style="margin:0;padding-top:0">지금 ' + curGrade() + '학년 ' + semester() + '학기예요. 익힌 단계와 지금 단계는 눌러서 따로 연습할 수 있어요.</p>' +
     '<div class="path">' + E.STAGES.map((s, i) => {
       const x = st(s.id), cls = x.mastered ? 'ok' : s.id === f ? 'cur' : 'lock', future = !inRange(s);
@@ -1144,7 +1135,7 @@ function shop() {
         tryIt.need ? '<span class="muted">' + esc(tryIt.hint) + ' (' + needProgress(tryIt) + ')</span>' :
           '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
   }
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + bgmBtn() + '</div>' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
     '<div class="scene mini"><div class="chars"><span class="pop">' + A.capy({ mood: 'happy' }) + '</span>' + A.axo({ cheer: true }) + '</div><div class="pool"></div>' + stkBoardHTML(stkPreview(tryIt)) + '</div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
@@ -1211,7 +1202,7 @@ function parent() {
   const wAcc = thisWeek.length ? Math.round(thisWeek.filter(l => l.ok).length / thisWeek.length * 100) : null;
   const days = []; for (let i = 13; i >= 0; i--) { const d = addDays(today(), -i), L = log.filter(l => l.d === d); days.push({ d, n: L.length, acc: L.length ? L.filter(l => l.ok).length / L.length : 0, sec: L.length ? L.reduce((a, l) => a + l.sec, 0) / L.length : 0 }); }
   const f = focusStage();
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">학습 리포트</h2>' + bgmBtn() + '</div><div class="pad stack" style="padding-top:0">' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">학습 리포트</h2></div><div class="pad stack" style="padding-top:0">' +
     '<div class="kpis"><div><b>' + S.streak.count + '일</b>연속 학습</div><div><b>' + (wAcc === null ? '-' : wAcc + '%') + '</b>최근 7일 정확도</div><div><b>' + thisWeek.length + '</b>최근 7일 문제</div></div>' +
     '<div class="card"><h3 style="margin-top:0">점검 추이 (진단·주간 점검)</h3>' + checkChart() + '<p class="muted">파란 선: 정확도, 노란 선: 한 문제 평균 시간(초). 주간 점검은 지난 점검 7일 뒤부터 홈에 나타나요.</p></div>' +
     '<div class="card"><h3 style="margin-top:0">최근 14일</h3><div class="bars">' + days.map(x => '<div class="bar-row"><span>' + x.d.slice(5).replace('-', '/') + '</span><span class="t"><i style="width:' + Math.round(x.acc * 100) + '%"></i></span><span>' + (x.n ? x.n + '문제' : '-') + '</span></div>').join('') + '</div><p class="muted">막대 길이는 그날 정확도예요.</p></div>' +
@@ -1259,11 +1250,11 @@ function volRowHTML(kind, title, val) {
 }
 // ---------- ⚙️ 설정 (PIN 없이 열림) ----------
 function settings() {
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">설정</h2>' + bgmBtn() + '</div><div class="pad stack" style="padding-top:0">' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">설정</h2></div><div class="pad stack" style="padding-top:0">' +
     '<div class="card stack"><h3 style="margin:0">소리 &amp; 음량</h3>' +
       volRowHTML('bgm', '배경음악 (BGM)', S.settings.bgmVol) +
       volRowHTML('sfx', '효과음 (SFX)', S.settings.sfxVol) +
-      '<p class="muted" style="margin:0">누르면 바로 바뀌어요. 화면 위쪽 🎵 버튼으로 배경음악을 바로 끄고 켤 수도 있어요.</p>' +
+      '<p class="muted" style="margin:0">누르면 바로 바뀌어요. ‘끔’으로 두면 조용해져요.</p>' +
     '</div>' +
     '<div class="card stack"><h3 style="margin:0">기본 설정</h3>' +
       '<label>앱 안에서 부를 이름 <input id="sName" maxlength="10" value="' + esc(S.name) + '"></label>' +
@@ -1352,7 +1343,7 @@ function checkChart() {
 function pinGate() {
   const setting = !S.pin; let v = '';
   // 처음에 한 번만 그린다. 숫자를 누를 때는 점과 안내 문구만 바꿔 화면이 깜빡이지 않게 한다.
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">학습 리포트</h2>' + bgmBtn() + '</div><div class="pad center">' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">학습 리포트</h2></div><div class="pad center">' +
     '<p>' + (setting ? '처음이에요. 학습 리포트를 잠글 숫자 4개를 정해 주세요.' : '비밀번호 숫자 4개를 눌러 주세요.') + '</p>' +
     '<div class="pin">' + [0, 1, 2, 3].map(() => '<span></span>').join('') + '</div><p class="muted" id="pm"></p></div>' +
     '<div class="keys" style="margin-top:auto">' + [7, 8, 9, 'del', 4, 5, 6, 'c', 1, 2, 3, '', '', 0, '', ''].map(k => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + (k === 'del' ? '⌫' : k === 'c' ? '취소' : k) + '</button>').join('') + '</div>';
