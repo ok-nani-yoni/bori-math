@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.14';
+const APP_VER = 'v2.14.1';
 // 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2·3번은 꾸미기 가게에서 당근으로 산다
 const STK_PAGES = [
   { name: '🥕 당근밭', title: '당근밭', emoji: '🥕', price: 0 },
@@ -1189,7 +1189,7 @@ function yardBarHTML() {
 }
 // 보리·콩이는 .capy, 몽글이·깡총이는 .axo. 화면 안쪽(위, dy < 0)으로 걸으면 뒷모습(*-back.png)으로 바뀐다.
 // 꾸미기(편집) 모드에서는 캐릭터가 큼직해져 스티커를 붙이기 쉽고, 끄면 원래 크기로 돌아와 함께 걷는다.
-const YARD_TOP = 63, YARD_BOT = 97;                        // 발끝이 오갈 수 있는 위·아래(%)
+const YARD_TOP = 83, YARD_BOT = 96;                        // 발끝이 오갈 수 있는 위·아래(%) — 풍경 배경의 땅(당근밭·딸기 잔디·구름 바닥) 위만
 const YARD_EDIT = { main: { x: 33, y: 96, z: 2.5 }, sub: { x: 80, y: 96, z: 1.85 } };  // 편집 모드 자리·확대 배율
 const YARD_K = .55;                                        // 예전 큰 캐릭터 자리에 붙여 둔 스티커를 한 번 옮길 때 쓰는 비율
 const yardQuiet = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1231,12 +1231,13 @@ function yardStart() {
     return a;
   };
   yard.actors = [
-    make('main', 'main', '.capy', 41, 81, 13),
-    make('sub', 'sub', '.axo', 67, 89, 10.5)
+    make('main', 'main', '.capy', 41, 89, 13),
+    make('sub', 'sub', '.axo', 67, 93, 10.5)
   ].filter(Boolean);
   if (!yard.actors.length) return;
   yard.ready = true;
   yardMigrate();
+  yardGroundMigrate();
   yardCalib();
   yard.actors.forEach(a => yardPose(a, 'rest', false));
   yardFollow(); yardBgVis();
@@ -1425,6 +1426,21 @@ function yardMigrate() {
       k.x = fx + (k.x - fx) * YARD_K;
       k.y = fy + (k.y - fy) * YARD_K;
     });
+  });
+  save();
+}
+// 12/18: 풍경 배경의 땅 위에서만 서도록 캐릭터가 서는 자리를 아래로 내렸다.
+// 그 전에 캐릭터에 붙여 둔 스티커가 캐릭터에서 떠 보이지 않게 같은 만큼 같이 내려 준다.
+function yardGroundMigrate() {
+  if (S.stkGround1 || !yard.actors.length || !yard.scene || !yard.field) return;
+  S.stkGround1 = 1;
+  const L = stkList(); if (!L.length) { save(); return; }
+  const fh = yard.field.clientHeight || 1, sh = yard.scene.clientHeight || 1;
+  const old = { main: 81, sub: 89 };                      // 바꾸기 전에 서던 자리(%)
+  yard.actors.forEach(a => {
+    const d = (a.fy - (old[a.key] || a.fy)) / 100 * fh;    // 예전 자리에서 내려온 거리(px)
+    if (!d) return;
+    L.filter(k => k.anchor === a.key).forEach(k => { k.y += d / sh * 100; });
   });
   save();
 }
