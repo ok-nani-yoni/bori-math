@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.11';
+const APP_VER = 'v2.12';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -1330,7 +1330,7 @@ function yardFollow() {
       const zz = String(((it.k.side === 'back') === a.back) ? zA + 1 : zA - 1);
       it.el.style.left = ((ft.x + a.dir * it.dx * z) / sw * 100).toFixed(2) + '%';
       it.el.style.top = ((ft.y + it.dy * z) / sh * 100).toFixed(2) + '%';
-      if (it.el.__tf !== tf) { it.el.style.transform = tf; it.el.__tf = tf; }
+      if (it.el.__tf !== tf) { it.el.style.transform = tf; it.el.__tf = tf; it.el.style.setProperty('--zr', z.toFixed(3)); }
       if (it.el.__zz !== zz) { it.el.style.zIndex = zz; it.el.__zz = zz; }
       if (it.el.style.visibility) it.el.style.visibility = '';
     }
