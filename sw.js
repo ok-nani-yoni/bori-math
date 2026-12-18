@@ -1,5 +1,5 @@
 /* 오프라인에서도 열리도록 앱 파일을 저장해 둔다. 파일을 고치면 VERSION 숫자와 index.html의 ?v= 숫자를 올린다. */
-const VERSION = 'v54';
+const VERSION = 'v55';
 const FILES = ['./', 'index.html', 'engine.js', 'art.js', 'bgart.js', 'app.js', 'bgm.mp3', 'bgm2.mp3', 'bgm3.mp3', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'assets/bori-idle.png', 'assets/bori-happy.png', 'assets/bori-back.png', 'assets/mongle.png', 'assets/mongle-back.png', 'assets/banana.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && !k.startsWith('carrot-')).map(k => caches.delete(k))))); self.clients.claim(); });

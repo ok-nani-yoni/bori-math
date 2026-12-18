@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>콩이 연산</title>
 <meta name="claude:search" content="초등 1학년부터 쓰는 하루 10분 연산 연습 웹앱. 아기돼지 콩이와 토끼 깡총이, 당근 모으기. 진단으로 시작 단계를 정하고 학년이 오르면 단계도 올라감.">
 <meta name="theme-color" content="#ff8fae">
@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=44">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=44">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=44">
+<link rel="manifest" href="manifest.webmanifest?v=45">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=45">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=45">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -235,8 +235,17 @@ button:active{transform:translateY(2px) scale(.95)}
 .props{position:absolute;inset:0;pointer-events:none}
 .prop{position:absolute;height:auto}
 .prop.inline{position:static;width:100%;height:auto}
-.scene.mini .chars{height:min(44vw,200px)}
-.scene.mini .capy{width:min(50vw,230px)}
+/* 꾸미기 가게 미리보기 무대 — 홈 무대와 같은 비율(x-상자 기준 정규화 좌표)로 스티커를 겹친다 */
+.scene.mini{--mfy:min(44vw,155px);height:var(--mfy);padding:0 12px 8px;border-radius:0 0 28px 28px}
+.mini-chars{position:relative;z-index:5;width:100%;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:12px;padding-bottom:8px}
+.mini-char-box{position:relative;flex:0 0 auto}
+.mini-char-box.main{width:calc(var(--mfy) * .56)}
+.mini-char-box.sub{width:calc(var(--mfy) * .42);margin-bottom:2px}
+.mini-char{display:block;line-height:0}
+.mini-char-box svg{display:block;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.14))}
+.mini-stk-layer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:visible}
+.mini-bg-stk{position:absolute;inset:0;pointer-events:none;z-index:4}
+.scene.mini .stk .stkmv{animation:none}
 .propbox svg{max-width:100%;max-height:100%;width:auto!important;height:100%}
 .propbox{width:100%;aspect-ratio:200/160;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--bg) 0 55%,var(--water2) 55%);border-radius:14px;padding:8px;box-sizing:border-box}
 .trybar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 3px 0 var(--line);animation:enter .35s var(--spring)}
@@ -364,18 +373,39 @@ button:active{transform:translateY(2px) scale(.95)}
 /* 마당 칸 높이를 기준으로 캐릭터 키를 정한다 (보리·콩이 모두 같은 비율) */
 .scene .chars.yard{--fy:min(84vw,340px);display:block;position:relative;height:var(--fy);padding:0;margin-top:2px;z-index:auto}  /* 캐릭터와 스티커가 같은 겹침 문맥에서 앞뒤를 다툰다 */
 .scene .chars.yard + .pool{z-index:0}
-.scene .chars.yard .actor{position:absolute;left:41%;top:89%;width:calc(var(--fy) * .34 * 1.111);transform:translate(-50%,-100%);transform-origin:50% 100%;will-change:left,top,transform;z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.scene .chars.yard .actor{position:absolute;left:41%;top:89%;width:calc(var(--fy) * .34 * 1.111);transform:translate(-50%,-100%);transform-origin:50% 100%;will-change:left,top,transform;z-index:120;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
 .scene .chars.yard .actor.sub{left:67%;top:93%;width:calc(var(--fy) * .22 * 1.102);z-index:112}
+.scene .chars.yard .actor.grabbed{cursor:grabbing;z-index:999!important}
+.scene.editing .chars.yard .actor{cursor:default}
 .scene .chars.yard .actor svg{display:block;width:100%!important;height:auto!important;animation:none!important;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
 .scene .chars.yard .actor svg .svgsh{display:none}
-.scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody{display:block;width:100%;transform-origin:50% 100%}
-.scene .chars.yard .actor .ashadow{position:absolute;left:50%;bottom:-2px;width:72%;height:13px;margin-left:-36%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,26,15,.30) 0%,rgba(43,26,15,.13) 58%,transparent 76%);pointer-events:none}
+.scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody{display:block;width:100%;transform-origin:50% 100%;transition:transform .18s ease}
+.scene .chars.yard .actor .abody{position:relative}
+.scene .chars.yard .actor .ashadow{position:absolute;left:50%;bottom:-2px;width:72%;height:13px;margin-left:-36%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,26,15,.30) 0%,rgba(43,26,15,.13) 58%,transparent 76%);pointer-events:none;transition:transform .18s,opacity .18s}
 .scene .chars.yard .actor.walk .arig{animation:ywaddle .46s ease-in-out infinite}
 .scene .chars.yard .actor.walk .ashadow{animation:yshadow .46s ease-in-out infinite}
 .scene .chars.yard .actor.rest .arig{animation:ybreath 2.9s ease-in-out infinite}
 .scene .chars.yard .actor.rest .ashadow{animation:ybreathSh 2.9s ease-in-out infinite}
 .scene .chars.yard .actor.poke .arig{animation:ypoke .58s cubic-bezier(.34,1.56,.64,1)}
 .scene .chars.yard .actor.poke .ashadow{animation:ypokeSh .58s cubic-bezier(.34,1.56,.64,1)}
+/* 꾹 누르거나 끌어서 들었을 때: 간질간질 바둥거림 + 놀란 그림자 */
+.scene .chars.yard .actor.grabbed .arig{animation:tickle-wiggle .2s ease-in-out infinite!important}
+.scene .chars.yard .actor.sub.grabbed .arig{animation:giggle-wiggle .22s ease-in-out infinite!important}
+.scene .chars.yard .actor.grabbed .ashadow{transform:scale(.64)!important;opacity:.34!important}
+/* 서브 친구(몽글이·깡총이)가 들렸을 때 볼 빨개짐 */
+.scene .chars.yard .actor.sub.grabbed .abody::before,.scene .chars.yard .actor.sub.grabbed .abody::after{content:"";position:absolute;top:44%;width:22%;height:14%;border-radius:50%;background:radial-gradient(ellipse at center, rgba(255,120,150,.55) 0%, rgba(255,120,150,0) 75%);pointer-events:none;z-index:6;animation:blushPulse .5s ease-in-out infinite alternate}
+.scene .chars.yard .actor.sub.grabbed .abody::before{left:14%}
+.scene .chars.yard .actor.sub.grabbed .abody::after{right:14%}
+@keyframes tickle-wiggle{0%,100%{transform:scale(1.08) rotate(-7deg) translateY(-8px)}50%{transform:scale(1.08) rotate(7deg) translateY(-12px)}}
+@keyframes giggle-wiggle{0%,100%{transform:scale(1.11,1.02) rotate(-8deg) translateY(-8px)}50%{transform:scale(1.03,1.12) rotate(8deg) translateY(-13px)}}
+@keyframes blushPulse{from{opacity:.55;transform:scale(.9)}to{opacity:1;transform:scale(1.15)}}
+/* 캐릭터 말풍선 */
+.say-bubble{position:absolute;left:50%;bottom:104%;transform:translateX(-50%) scale(.9);background:rgba(255,255,255,.95);color:#3b2414;border:2px solid var(--line);border-radius:14px;padding:3px 9px;font:13px/1.2 "Jua",sans-serif;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.12);opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:20}
+.say-bubble.show{opacity:1;transform:translateX(-50%) scale(1)}
+/* 들고 있을 때 떠오르는 간지럼·히히 알갱이 */
+.tk-layer{position:absolute;inset:0;pointer-events:none;z-index:18;overflow:visible}
+.tk-pop{position:absolute;font:16px/1 "Jua",sans-serif;color:#ff6f91;transform:translate(-50%,-50%);text-shadow:0 1px 3px rgba(255,255,255,.9);animation:tkFloat .75s ease-out forwards}
+@keyframes tkFloat{0%{opacity:1;transform:translate(-50%,-50%) scale(.65)}40%{opacity:1;transform:translate(calc(-50% + var(--dx) * .5), calc(-50% - 18px)) scale(1.15)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)), calc(-50% - 42px)) scale(.85)}}
 .scene.editing .chars.yard .actor .arig,.scene.editing .chars.yard .actor .ashadow{animation:none!important}
 .scene .chars.yard .pfx{position:absolute;inset:0;pointer-events:none;z-index:6}
 .scene .chars.yard .pfx i{position:absolute;top:36%;font-style:normal;font-size:16px;line-height:1;transform:translate(-50%,0);animation:ypfx .9s ease-out forwards}
@@ -400,10 +430,10 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=44"></script>
-<script src="art.js?v=44"></script>
-<script src="bgart.js?v=44"></script>
-<script src="app.js?v=44"></script>
+<script src="engine.js?v=45"></script>
+<script src="art.js?v=45"></script>
+<script src="bgart.js?v=45"></script>
+<script src="app.js?v=45"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';

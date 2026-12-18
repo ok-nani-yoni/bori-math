@@ -5,7 +5,10 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.14.1';
+const APP_VER = 'v2.15';
+// 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
+['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
+['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
 // 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2·3번은 꾸미기 가게에서 바나나로 산다
 const STK_PAGES = [
   { name: '🏞️ 보리 온천', title: '보리 온천', emoji: '🏞️', price: 0 },
@@ -303,8 +306,8 @@ function home() {
     stkPageBarHTML() + '<div class="scene pg' + stkPage + (stkEdit ? ' editing' : '') + '">' + bgArtHTML(stkPage) + '<div class="stats">' + streakPill() + '<span class="jua greet">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '<span class="topbtns">' + gearBtn() + '</span></div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
     '<div class="chars yard">' +
-    '<div class="actor main" data-act="main"><i class="ashadow"></i><div class="arig"><div class="abody">' + A.capy({ mood: done ? 'happy' : '' }) + '</div></div></div>' +
-    '<div class="actor sub" data-act="sub"><i class="ashadow"></i><div class="arig"><div class="abody">' + A.axo({ cheer: done }) + '</div></div></div>' +
+    '<div class="actor main" data-act="main"><i class="ashadow"></i><span class="say-bubble"></span><div class="arig"><div class="abody">' + A.capy({ mood: done ? 'happy' : '' }) + '</div></div></div>' +
+    '<div class="actor sub" data-act="sub"><i class="ashadow"></i><span class="say-bubble"></span><div class="arig"><div class="abody">' + A.axo({ cheer: done }) + '</div></div></div>' +
     '</div><div class="pool"></div>' + stkBoardHTML() +
     '</div>' +
     (stkEdit ? stkPanelHTML() : '<div class="menu">' +
@@ -818,13 +821,19 @@ function yardDefaultPos(slot) {
   const sc = document.querySelector('.scene'); if (!sc) return null;
   const want = yard.edit ? (yardEditChar === 'sub' ? '.axo' : '.capy') : (slot === 'axo' ? '.axo' : '.capy');
   const ch = sc.querySelector('.chars ' + want);
-  if (!ch) return null;
-  const b = sc.getBoundingClientRect(), r = ch.getBoundingClientRect();
-  if (!b.width || !b.height || !r.width || !r.height) return null;
-  const fr = { head: .06, face: .34, neck: .52, back: .44, hand: .6, axo: .32 }[slot];
-  const cx = (r.left - b.left + r.width / 2) / b.width * 100;
-  const cy = (r.top - b.top) / b.height * 100 + r.height / b.height * 100 * (fr == null ? .4 : fr);
-  return [cx, cy];
+  const fr = STK_DEF_FR[slot];
+  if (ch) {
+    const b = sc.getBoundingClientRect(), r = ch.getBoundingClientRect();
+    if (b.width && b.height && r.width && r.height) {
+      const cx = (r.left - b.left + r.width / 2) / b.width * 100;
+      const cy = (r.top - b.top) / b.height * 100 + r.height / b.height * 100 * (fr == null ? .4 : fr);
+      return [cx, cy];
+    }
+  }
+  // 가게 미리보기처럼 홈 무대가 화면에 없을 때: 마지막으로 잰 홈 무대 기준으로 같은 자리를 계산한다
+  const g = yard.geo; if (!g) return null;
+  const A0 = g.actors[slot === 'axo' ? 'sub' : 'main']; if (!A0) return null;
+  return [A0.hf.x / g.sw * 100, (A0.hf.y + ((fr == null ? .4 : fr) - 1) * A0.H) / g.sh * 100];
 }
 function stkPlace(id) {
   const it = A.SHOP.find(x => x.id === id);
@@ -1166,15 +1175,25 @@ function yardBarHTML() {
 const YARD_TOP = 81, YARD_BOT = 96;                        // 발끝이 오갈 수 있는 위·아래(%) — 풍경 배경의 땅(온천 물가·잔디·캠핑 바닥) 위만
 const YARD_EDIT = { main: { x: 36, y: 96, z: 2.5 }, sub: { x: 73, y: 96, z: 2.05 } };  // 편집 모드 자리·확대 배율
 const YARD_K = .55;                                        // 예전 큰 캐릭터 자리에 붙여 둔 스티커를 한 번 옮길 때 쓰는 비율
+const AVOID_RX = 26, AVOID_RY = 8;                         // 산책할 때 두 캐릭터가 서로 비켜 가는 타원 반경(마당 가로·세로 %)
+const STK_DEF_FR = { head: .06, face: .34, neck: .52, back: .44, hand: .6, axo: .32 };  // 새 스티커를 처음 붙일 자리(캐릭터 상자 기준 높이 비율)
+const YARD_POKE_LINES = ['반가워요! ✨', '헤헤 좋아요!', '기분 최고예요~', '톡톡 고마워요!'];
+const YARD_GRAB_LINES = ['간지러워요!', '어어 어디 가요!', '놓아줘요~', '히히 간질간질!'];
+let yardPokeIdx = 0, yardGrabIdx = 0;
 const yardQuiet = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-const yard = { on: false, raf: 0, last: 0, ready: false, edit: false, actors: [], sk: {}, scene: null, field: null };
+const yard = { on: false, raf: 0, last: 0, ready: false, edit: false, actors: [], sk: {}, scene: null, field: null, geo: null };
 function yardDepth(y) { return .9 + (clampN(y, YARD_TOP, YARD_BOT) - YARD_TOP) / (YARD_BOT - YARD_TOP) * .13; }
 function yardNow() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
 function yardStop() {
   yard.on = false; yard.ready = false; yard.last = 0;
   if (yard.raf) cancelAnimationFrame(yard.raf);
   yard.raf = 0;
-  yard.actors.forEach(a => { if (a.happyTm) { clearTimeout(a.happyTm); a.happyTm = 0; } });
+  yard.actors.forEach(a => {
+    if (a.happyTm) { clearTimeout(a.happyTm); a.happyTm = 0; }
+    if (a.grabFxTm) { clearInterval(a.grabFxTm); a.grabFxTm = 0; }
+    if (a.grabLineTm) { clearInterval(a.grabLineTm); a.grabLineTm = 0; }
+    if (a.sayTm) { clearTimeout(a.sayTm); a.sayTm = 0; }
+  });
   yard.actors = [];
 }
 function yardStart() {
@@ -1191,17 +1210,18 @@ function yardStart() {
     const bgOnly = yard.edit && yardEditChar === 'bg';      // 배경만 꾸미는 중 — 두 캐릭터는 숨긴다
     const solo = yard.edit && yardEditChar !== 'bg';        // 한 명만 골라 꾸미는 중
     const pick = !solo || yardEditChar === key;             // 지금 꾸미는 캐릭터인가
-    const a = { key: key, el: el, svg: svg, body: body, fx: hx, fy: hy, hidden: bgOnly || (solo && !pick),
+    const a = { key: key, el: el, svg: svg, body: body, bubble: el.querySelector('.say-bubble'), fx: hx, fy: hy, hidden: bgOnly || (solo && !pick),
       zoom: yard.edit && pick && !bgOnly ? ed.z : 1,
       homeX: yard.edit && pick && !bgOnly ? 50 : hx, homeY: yard.edit && pick && !bgOnly ? ed.y : hy,
       x: 0, y: 0, tx: 0, ty: 0, dir: key === 'main' ? 1 : -1, speed: sp,
-      rest: 0, poke: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1 };
+      rest: 0, poke: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1,
+      grabbed: false, grabbedOn: false, sayTm: 0, grabFxTm: 0, grabLineTm: 0, yieldCooldown: 0, avoidingUntil: 0 };
     a.x = a.tx = a.homeX; a.y = a.ty = a.homeY;
     a.s0 = yardDepth(a.fy);
     if (a.hidden) el.style.display = 'none';
-    el.classList.remove('walk', 'rest', 'poke');
-    // 걷는 중에도 손가락이 닿는 순간 바로 반응하게 (click은 움직이는 대상에서 놓칠 수 있다)
-    el.addEventListener('pointerdown', e => { if (e.button && e.button > 0) return; yardPoke(a); });
+    el.classList.remove('walk', 'rest', 'poke', 'grabbed');
+    // 짧게 톡 = 인사(웃으며 통통), 0.25초 이상 꾹 누르거나 끌기 = 간지럽혀 들고 마당 안에서 옮기기
+    yardBind(a);
     return a;
   };
   yard.actors = [
@@ -1233,11 +1253,12 @@ function yardPose(a, mode, back) {
   a.mode = mode;
   a.el.style.left = a.x.toFixed(2) + '%';
   a.el.style.top = a.y.toFixed(2) + '%';
-  a.el.style.zIndex = String(100 + Math.round(a.y * 2));
+  a.el.style.zIndex = a.grabbed ? '999' : String(100 + Math.round(a.y * 2));
   a.el.style.transform = 'translate(-50%,-100%) scale(' + (yardDepth(a.y) * a.zoom).toFixed(3) + ')';
   a.body.style.transform = a.dir < 0 ? 'scaleX(-1)' : 'none';
   if (a.back !== !!back) { a.back = !!back; a.svg.classList.toggle('showback', a.back); }
   if (a.happyOn !== a.happy) { a.happyOn = a.happy; a.svg.classList.toggle('happy', a.happy); }
+  if (a.grabbedOn !== !!a.grabbed) { a.grabbedOn = !!a.grabbed; a.el.classList.toggle('grabbed', a.grabbedOn); }
   if (a.shown !== mode) {
     a.shown = mode;
     a.el.classList.toggle('walk', mode === 'walk');
@@ -1247,7 +1268,7 @@ function yardPose(a, mode, back) {
   }
 }
 function yardStep(a, now, dt) {
-  if (a.hidden) return;
+  if (a.hidden || a.grabbed) return;
   if (yard.edit) {
     // 스티커 붙이기 편하게 제자리로 돌아와 정면으로 선다
     a.dir = 1;
@@ -1288,9 +1309,134 @@ function yardTick(now) {
   yard.last = now;
   try {
     for (let i = 0; i < yard.actors.length; i++) yardStep(yard.actors[i], now, dt);
+    // 산책하는 두 캐릭터가 서로 겹치지 않게 부드럽게 비켜 가게 한다
+    if (!yard.edit && yard.actors.length > 1) {
+      const m = yard.actors[0], s = yard.actors[1];
+      if (yardAvoidPair(m, s, now, dt)) { yardPose(m, m.mode || 'rest', m.back); yardPose(s, s.mode || 'rest', s.back); }
+    }
     yardFollow();
   } catch (e) { yard.on = false; yard.raf = 0; return; }   // 문제가 생기면 걷지 않고 제자리에 둔다
   yard.raf = requestAnimationFrame(yardTick);
+}
+// ---------- 캐릭터끼리 부드럽게 비켜 가기 (타원 충돌 회피) ----------
+function yardClampPos(a) { a.x = clampN(a.x, 16, 84); a.y = clampN(a.y, YARD_TOP + 2, YARD_BOT - 1); }
+function yardAvoidPair(m, s, now, dt) {
+  if (!m || !s || m.hidden || s.hidden || m.grabbed || s.grabbed) return false;
+  let dx = s.x - m.x, dy = s.y - m.y;
+  if (dx === 0 && dy === 0) { dx = 1; dy = .25; }
+  const nx = dx / AVOID_RX, ny = dy / AVOID_RY, d = Math.hypot(nx, ny);
+  if (d >= 1) return false;
+  const ux = nx / d, uy = ny / d, push = (1 - d) * Math.min(1, dt * 8);
+  m.x -= ux * AVOID_RX * push * .28; m.y -= uy * AVOID_RY * push * .28;
+  s.x += ux * AVOID_RX * push * .72; s.y += uy * AVOID_RY * push * .72;
+  if (now > s.yieldCooldown) {
+    // 서브 친구가 잠깐 멈춰 서고, 겹치지 않는 쪽으로 목적지를 다시 잡는다
+    s.rest = Math.max(s.rest, now + 520 + Math.random() * 420);
+    s.yieldCooldown = now + 1350;
+    s.tx = clampN(s.x + ux * (AVOID_RX * 1.15), 16, 84);
+    s.ty = clampN(s.y + uy * (AVOID_RY * 1.25), YARD_TOP + 2, YARD_BOT - 1);
+  }
+  m.avoidingUntil = now + 260; s.avoidingUntil = now + 260;
+  yardClampPos(m); yardClampPos(s);
+  return true;
+}
+// ---------- 말풍선·간지럼 반응·롱프레스 들기 ----------
+function yardSay(a, text, ms) {
+  const b = a && a.bubble; if (!b) return;
+  b.textContent = text; b.classList.add('show');
+  if (a.sayTm) clearTimeout(a.sayTm);
+  if (ms) a.sayTm = setTimeout(() => { b.classList.remove('show'); a.sayTm = 0; }, ms);
+}
+function yardHideSay(a) {
+  if (a.sayTm) { clearTimeout(a.sayTm); a.sayTm = 0; }
+  if (a.bubble) a.bubble.classList.remove('show');
+}
+function yardTickleFx(a) {
+  if (!a || !a.el || yardQuiet) return;
+  let layer = a.el.querySelector('.tk-layer');
+  if (!layer) { layer = document.createElement('div'); layer.className = 'tk-layer'; a.el.appendChild(layer); }
+  const pool = a.key === 'main' ? ['✨', '~', '😆', '💛'] : ['~', '✨', '😆', '💖'];
+  for (let i = 0; i < 2; i++) {
+    const sp = document.createElement('span'); sp.className = 'tk-pop';
+    sp.textContent = pool[Math.floor(Math.random() * pool.length)];
+    sp.style.left = (20 + Math.random() * 60) + '%';
+    sp.style.top = (14 + Math.random() * 34) + '%';
+    sp.style.setProperty('--dx', (Math.random() * 44 - 22).toFixed(0) + 'px');
+    layer.appendChild(sp);
+    setTimeout(() => { if (sp.parentNode) sp.remove(); }, 760);
+  }
+}
+function yardBind(a) {
+  const el = a.el;
+  let pid = null, startX = 0, startY = 0, downAt = 0, holdTm = 0, offX = 0, offY = 0;
+  const fieldPct = e => {
+    const r = yard.field.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / (r.width || 1) * 100, y: (e.clientY - r.top) / (r.height || 1) * 100 };
+  };
+  function enterGrab() {
+    if (a.grabbed || yard.edit || !a.el) return;
+    a.grabbed = true;
+    a.rest = 0; a.poke = 0; a.back = false;
+    if (a.happyTm) { clearTimeout(a.happyTm); a.happyTm = 0; }
+    if (a.svg.querySelector('.hp')) { a.happy = true; a.happyOn = true; a.svg.classList.add('happy'); }  // 보리·콩이는 웃는 얼굴로
+    yardPose(a, 'rest', false);
+    const gi = yardGrabIdx++;
+    yardSay(a, YARD_GRAB_LINES[gi % YARD_GRAB_LINES.length], 0);
+    yardTickleFx(a);
+    if (a.grabFxTm) clearInterval(a.grabFxTm);
+    if (a.grabLineTm) clearInterval(a.grabLineTm);
+    a.grabFxTm = setInterval(() => yardTickleFx(a), 380);
+    a.grabLineTm = setInterval(() => { yardSay(a, YARD_GRAB_LINES[yardGrabIdx++ % YARD_GRAB_LINES.length], 0); }, 850);
+  }
+  el.addEventListener('pointerdown', e => {
+    if (yard.edit || (e.button && e.button > 0)) return;
+    e.stopPropagation();
+    pid = e.pointerId; startX = e.clientX; startY = e.clientY; downAt = yardNow();
+    const p = fieldPct(e); offX = p.x - a.x; offY = p.y - a.y;   // 잡은 지점을 그대로 유지해 캐릭터가 튀지 않는다
+    try { el.setPointerCapture(pid); } catch (_) {}
+    holdTm = setTimeout(() => { holdTm = 0; enterGrab(); }, 250);
+  });
+  el.addEventListener('pointermove', e => {
+    if (pid === null || e.pointerId !== pid || yard.edit) return;
+    if (!a.grabbed) {
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) < 8) return;
+      if (holdTm) { clearTimeout(holdTm); holdTm = 0; }
+      enterGrab();
+    }
+    if (!a.grabbed) return;
+    e.preventDefault();
+    const p = fieldPct(e);
+    a.x = clampN(p.x - offX, 16, 84);
+    a.y = clampN(p.y - offY, YARD_TOP + 2, YARD_BOT - 1);
+    yardPose(a, 'rest', false);
+  });
+  const finish = e => {
+    if (pid === null || (e && e.pointerId !== undefined && e.pointerId !== pid)) return;
+    if (holdTm) { clearTimeout(holdTm); holdTm = 0; }
+    try { el.releasePointerCapture(pid); } catch (_) {}
+    const elapsed = yardNow() - downAt;
+    pid = null;
+    if (a.grabbed) {
+      a.grabbed = false;
+      if (a.grabLineTm) { clearInterval(a.grabLineTm); a.grabLineTm = 0; }
+      if (a.grabFxTm) { clearInterval(a.grabFxTm); a.grabFxTm = 0; }
+      yardHideSay(a);
+      const tk = el.querySelector('.tk-layer'); if (tk) tk.remove();
+      // 놓은 뒤에도 잠깐 웃는 얼굴을 유지하고, 쉬었다가 다시 산책한다
+      if (a.svg.querySelector('.hp')) {
+        a.happy = true; a.happyOn = true; a.svg.classList.add('happy');
+        if (a.happyTm) clearTimeout(a.happyTm);
+        a.happyTm = setTimeout(() => { a.happy = false; a.happyOn = true; a.svg.classList.remove('happy'); a.happyTm = 0; yardPose(a, a.mode, a.back); }, 450);
+      }
+      a.rest = yardNow() + 1100;
+      a.tx = a.x; a.ty = a.y;
+      yardPose(a, 'rest', false);
+    } else if (elapsed < 250 && !yard.edit) {
+      yardPoke(a);
+    }
+  };
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', finish);
 }
 // 캐릭터를 톡 누르면 잠깐 멈춰 정면으로 돌아 웃으며 통통 튄다
 function yardPoke(a) {
@@ -1308,6 +1454,7 @@ function yardPoke(a) {
   a.shown = 'poke';
   a.el.classList.remove('walk'); a.el.classList.add('rest');
   yardSparks(a);
+  yardSay(a, YARD_POKE_LINES[yardPokeIdx++ % YARD_POKE_LINES.length], 1050);
   if (typeof sYay === 'function') sYay(); else if (typeof sTap === 'function') sTap();
 }
 function yardSparks(a) {
@@ -1331,8 +1478,17 @@ function yardCalib() {
   yard.sk = { main: [], sub: [] };
   const list = stkPageList();
   yard.skBg = list.filter(k => (k.anchor || stkAnchorBySlot(k.id)) === 'bg').map(k => stkEl(k.id)).filter(Boolean);
+  // 가게 미리보기(.scene.mini)가 홈과 같은 비율로 스티커를 그릴 수 있게, 캐릭터 홈 자리의 화면 크기·위치를 기억해 둔다
+  const fh = field.clientHeight || 1;
+  yard.geo = { sw: sw, sh: sh, actors: {} };
   yard.actors.forEach(a => {
     const hf = yardHomeFeet(a);
+    const vb = (a.svg.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+    const ar = vb.length === 4 && vb[3] ? vb[2] / vb[3] : 1;
+    const bh = a.el.offsetHeight || fh * (a.key === 'main' ? .34 : .22);  // 편집 모드로 숨겨 잴 수 없으면 비율로 계산
+    const bw = a.el.offsetWidth || bh * ar;
+    const s0 = a.s0 || yardDepth(a.fy);
+    yard.geo.actors[a.key] = { hf: hf, W: bw * s0, H: bh * s0 };
     yard.sk[a.key] = list.filter(k => (k.anchor || stkAnchorBySlot(k.id)) === a.key).map(k => {
       const el = stkEl(k.id);
       return el ? { el: el, k: k, dx: k.x / 100 * sw - hf.x, dy: k.y / 100 * sh - hf.y } : null;
@@ -1373,6 +1529,16 @@ function yardBgVis() {
   for (let i = 0; i < L.length; i++) if (L[i].style.visibility) L[i].style.visibility = '';
 }
 function yardRecalib() { if (yard.ready) { yardCalib(); yardFollow(); yardBgVis(); } }
+// 스티커를 가게 미리보기 무대에 그릴 자리: 캐릭터에 붙은 스티커는 그 캐릭터 상자 기준 비율(u·v)과 상자 너비 대비 크기(rw),
+// 배경 소품은 무대 기준 %(x·y·w)를 그대로 쓴다. 홈 무대(yard.geo)에서 잰 수치라 미리보기와 홈의 상대 위치가 같아진다.
+function stkNormOf(k) {
+  const id = k.id, an = k.anchor || stkAnchorBySlot(id), w = stkW(id);
+  const g = yard.geo;
+  if (an === 'bg' || !g || !g.actors[an]) return { anchor: 'bg', x: k.x, y: k.y, w: w };
+  const A0 = g.actors[an];
+  const dx = k.x / 100 * g.sw - A0.hf.x, dy = k.y / 100 * g.sh - A0.hf.y;
+  return { anchor: an, u: .5 + dx / A0.W, v: 1 + dy / A0.H, rw: (w / 100 * g.sw) / A0.W };
+}
 // 편집 모드에서 크게 보이는 캐릭터에 스티커를 붙였을 때, 그 자리를 '마당 크기 기준' 자리로 되돌린다
 function yardAdopt(k) {
   if (!yard.ready || !k) return;
@@ -1444,12 +1610,42 @@ const BOX_PRICE = 30;
 function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
 function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
 let shopTab = 'all', tryId = '', tryBg = -1;
-// 가게 미리보기: 아직 안 붙인 스티커를 붙일 자리에 살짝 보여 준다 (미리보기는 늘 캐릭터 앞에 보이게)
-function stkPreview(it) {
-  if (!it || stkOf(it.id)) return '';
-  const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50], w = (A.STK_W && A.STK_W[it.slot]) || 24;
-  return '<div class="stk prev" data-anchor="' + stkAnchorBySlot(it.id) + '" data-layer="' + stkDefaultLayer(it.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' +
-    '<div class="stkmv"><div class="stkrt">' + A.item(it.id) + '</div></div></div>';
+// 가게 미리보기(.scene.mini) 스티커: 홈 무대에서 잰 캐릭터 상자·무대 기준 비율로 그려 홈과 같은 자리에 겹친다
+function miniStkNode(id, r, an, isPrev, style) {
+  const pic = A.item(id); if (!pic) return '';
+  return '<div class="stk mini' + (isPrev ? ' prev' : '') + '" data-mstk="' + esc(id) + '" data-anchor="' + an + '" aria-hidden="true" style="' + style + '">' +
+    '<div class="stkmv"><div class="stkrt" style="transform:rotate(' + (r || 0) + 'deg)">' + pic + '</div></div></div>';
+}
+function miniStkSync(page, tryIt) {
+  const mainL = document.getElementById('miniStkMain'), subL = document.getElementById('miniStkSub'), bgL = document.getElementById('miniBgStk');
+  if (!mainL || !subL || !bgL) return;
+  const g = yard.geo;
+  const html = { main: '', sub: '', bg: '' };
+  const put = (id, k, norm, isPrev) => {
+    const an = norm.anchor, r = k ? (k.r || 0) : 0;
+    let style;
+    if (an === 'bg') {
+      style = 'left:' + norm.x.toFixed(1) + '%;top:' + norm.y.toFixed(1) + '%;width:' + norm.w.toFixed(1) + '%;transform:translate(-50%,-50%)';
+    } else {
+      const box = (an === 'sub' ? subL : mainL).parentElement;
+      const bw = (box && box.clientWidth) || 0;
+      style = 'left:' + (norm.u * 100).toFixed(2) + '%;top:' + (norm.v * 100).toFixed(2) + '%;width:' + Math.max(8, norm.rw * bw).toFixed(1) + 'px;transform:translate(-50%,-50%)';
+    }
+    html[an] += miniStkNode(id, r, an, isPrev, style);
+  };
+  stkList().filter(k => k.page === page).forEach(k => put(k.id, k, stkNormOf(k), false));
+  if (tryIt && !stkOf(tryIt.id)) {
+    const an = stkAnchorBySlot(tryIt.id);
+    if (an === 'bg') {
+      const p = (A.STK_POS && A.STK_POS[tryIt.slot]) || [50, 55];
+      put(tryIt.id, null, { anchor: 'bg', x: p[0], y: p[1], w: (A.STK_W && A.STK_W[tryIt.slot]) || 28 }, true);
+    } else {
+      const fr = STK_DEF_FR[tryIt.slot];
+      const rw = g && g.actors[an] ? (stkW(tryIt.id) / 100 * g.sw) / g.actors[an].W : .35;
+      put(tryIt.id, null, { anchor: an, u: .5, v: fr == null ? .4 : fr, rw: rw }, true);
+    }
+  }
+  mainL.innerHTML = html.main; subL.innerHTML = html.sub; bgL.innerHTML = html.bg;
 }
 function bgCardHTML(i) {
   const p = STK_PAGES[i], mine = bgOwned(i), cur = stkPage === i;
@@ -1487,9 +1683,11 @@ function shop() {
   }
   // 가게 미리보기 무대: 배경을 고르면 그 배경으로, 스티커를 고르면 지금 배경으로 보여 준다
   const pvPg = tryBgOn ? tryBg : stkPage;
-  const pvBoard = tryBgOn ? stkBoardHTML('', tryBg) : stkBoardHTML(stkPreview(tryIt));
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
-    '<div class="scene mini pg' + pvPg + '">' + bgArtHTML(pvPg) + '<div class="chars"><span class="pop">' + A.capy({ mood: 'happy' }) + '</span>' + A.axo({ cheer: true }) + '</div><div class="pool"></div>' + pvBoard + '</div>' +
+    '<div class="scene mini pg' + pvPg + '">' + bgArtHTML(pvPg) + '<div class="mini-bg-stk" id="miniBgStk"></div>' +
+    '<div class="mini-chars"><div class="mini-char-box main"><span class="mini-char">' + A.capy({ mood: 'happy' }) + '</span><div class="mini-stk-layer" id="miniStkMain"></div></div>' +
+    '<div class="mini-char-box sub"><span class="mini-char">' + A.axo({ cheer: true }) + '</span><div class="mini-stk-layer" id="miniStkSub"></div></div></div>' +
+    '<div class="pool"></div></div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
     '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
@@ -1502,6 +1700,7 @@ function shop() {
         '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
         '<span class="price">' + (on ? '붙임 ✓' : mine ? '스티커함에 있음' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
     }).join('') + '</div>' : '');
+  miniStkSync(pvPg, tryBgOn ? null : tryIt);
   document.getElementById('back').onclick = () => { tryId = ''; tryBg = -1; go('home'); };
   $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; tryId = ''; tryBg = -1; sTap(); shop(); });
   document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
