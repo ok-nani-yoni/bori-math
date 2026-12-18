@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = '12.23-설정익힘14일';
+const APP_VER = '12.24-설정칩동기화';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -234,10 +234,13 @@ function applyBgm() {
   if (window.__bgm) window.__bgm.apply(on, v);
   document.querySelectorAll('[data-bgm]').forEach(b => { const l = on ? '배경음악 끄기' : '배경음악 켜기'; b.textContent = on ? '🎵' : '🔇'; b.setAttribute('aria-label', l); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = l; b.classList.toggle('off', !on); });
 }
+function syncVolChips() {
+  document.querySelectorAll('[data-vol]').forEach(b => { const v = b.dataset.vol === 'bgm' ? S.settings.bgmVol : S.settings.sfxVol, on = VOL_VALS[+b.dataset.i] === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+}
 function toggleBgm() {
   if (bgmOn()) { S.settings.bgmPrev = bgmVol(); S.settings.bgmVol = 0; }
   else { S.settings.bgmVol = (S.settings.bgmPrev > 0 && VOL_VALS.indexOf(S.settings.bgmPrev) >= 0) ? S.settings.bgmPrev : 0.55; }
-  save(); applyBgm();
+  save(); applyBgm(); syncVolChips(); // 설정 화면에서 🎵을 눌러도 4단계 칩 표시가 같이 맞춰진다
 }
 document.addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('[data-bgm]') : null;
@@ -1265,7 +1268,7 @@ function settings() {
     const kind = b.dataset.vol, i = +b.dataset.i, v = VOL_VALS[i];
     if (kind === 'bgm') { S.settings.bgmVol = v; if (v > 0) S.settings.bgmPrev = v; save(); applyBgm(); }
     else { S.settings.sfxVol = v; S.settings.sound = v > 0; save(); applySfx(); if (v > 0) sTap(); }
-    $app.querySelectorAll('[data-vol="' + kind + '"]').forEach(x => { const on = +x.dataset.i === i; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    syncVolChips();
   });
   document.getElementById('sSave').onclick = () => {
     S.name = document.getElementById('sName').value.trim().slice(0, 10) || S.name;
