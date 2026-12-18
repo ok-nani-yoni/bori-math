@@ -103,9 +103,27 @@
     { id: 'mul5', g: 4, sem: 1, name: '(세 자리) × (두 자리)', grade: '4학년', std: '4수01-04', layout: 'v',
       gen() { let a, b; do { a = ri(102, 899); b = ri(12, 89); } while (b % 10 === 0); return intP('×', a, b, a * b, 'v'); } },
     { id: 'div3', g: 4, sem: 1, name: '÷ (두 자리), 몫이 한 자리', grade: '4학년', std: '4수01-07', layout: 'v',
-      gen() { let d, q, r; do { d = ri(12, 89); q = ri(2, 9); r = ri(0, d - 1); } while (d * q + r > 999); return { op: '÷', a: d * q + r, b: d, kind: 'qr', ans: { q, r }, layout: 'v' }; } },
+      gen() {
+        let d, q, r;
+        do {
+          if (R.rng() < .3) d = pick([10, 20, 30, 40, 50]);            // 몇십 (약 30%)
+          else { do { d = R.rng() < .75 ? ri(11, 39) : ri(41, 69); } while (d % 10 === 0); } // 11~39 위주의 친숙한 두 자리
+          q = ri(2, 9);
+          r = R.rng() < .4 ? 0 : ri(1, d - 1);                          // 약 40%는 딱 나누어떨어짐
+        } while (d * q + r > 999);
+        return { op: '÷', a: d * q + r, b: d, kind: 'qr', ans: { q, r }, layout: 'v' };
+      } },
     { id: 'div4', g: 4, sem: 1, name: '(세 자리) ÷ (두 자리), 몫이 두 자리', grade: '4학년', std: '4수01-07', layout: 'v',
-      gen() { let d, q, r; do { d = ri(12, 45); q = ri(11, 60); r = ri(0, d - 1); } while (d * q + r > 999); return { op: '÷', a: d * q + r, b: d, kind: 'qr', ans: { q, r }, layout: 'v' }; } },
+      gen() {
+        let d, q, r;
+        do {
+          if (R.rng() < .35) d = pick([10, 20, 30]);
+          else { do { d = ri(11, 35); } while (d % 10 === 0); }          // 몇십 또는 11~35
+          q = ri(11, 35);
+          r = R.rng() < .35 ? 0 : ri(1, d - 1);                         // 약 35%는 딱 나누어떨어짐
+        } while (d * q + r > 999);
+        return { op: '÷', a: d * q + r, b: d, kind: 'qr', ans: { q, r }, layout: 'v' };
+      } },
     { id: 'frac1', g: 4, sem: 2, name: '분모가 같은 분수 덧셈·뺄셈', grade: '4학년', std: '4수01-15', layout: 'f',
       gen() {
         const d = ri(4, 12); let x = ri(1, d - 1), y = ri(1, d - 1);
@@ -370,6 +388,121 @@
     return 'slip';
   }
 
-  const api = { gcd, STAGES, STAGE, STD, TAGS, generate, isCorrect, classify, questionText, answerText, decStr, hundredthsStr, parseDec, makeRng, R, digits };
+  // ---------- 풀이 힌트 ----------
+  // 정답 숫자를 그대로 알려 주지 않고, 지금 문제의 숫자로 푸는 순서(1·2·3단계)를 안내한다.
+  const eun = n => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? '은' : '는';
+  const eul = n => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? '을' : '를';
+  const iga = n => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? '이' : '가';
+  const ro = n => [0, 3, 6].includes(Math.abs(n) % 10) ? '으로' : '로';
+  function mulBoundHint(d, target) {
+    // target을 넘지 않는 가장 큰 d의 곱을 스스로 찾도록, 한 단계 앞 곱을 짚어 준다
+    const k = Math.floor(target / d);
+    if (k <= 0) return d + eun(d) + ' ' + target + '보다 커요. 더 작은 수로 어림해 봐요.';
+    if (k === 1) {
+      if (2 * d === target) return d + ' × 1 = ' + d + eun(d) + ' ' + target + '에 들어가요. ' + d + ' × 2 = ' + target + wa(target) + ' 딱 맞아요!';
+      return d + ' × 1 = ' + d + eun(d) + ' ' + target + '에 들어가요. ' + d + ' × 2 = ' + (2 * d) + eun(2 * d) + ' ' + target + eul(target) + ' 넘을까요?';
+    }
+    if (d * k === target) return d + ' × ' + (k - 1) + ' = ' + (d * (k - 1)) + '까지는 ' + target + '에 들어가요. ' + d + ' × ' + k + ' = ' + target + wa(target) + ' 딱 맞아요!';
+    return d + ' × ' + (k - 1) + ' = ' + (d * (k - 1)) + '까지는 ' + target + '에 들어가요. ' + d + ' × ' + k + ' = ' + (d * k) + eun(d * k) + ' ' + target + eul(target) + ' 넘을까요?';
+  }
+  function hintDiv1(p) {
+    const d = p.b, a = p.a, q = p.ans, prev = Math.max(1, q - 1);
+    return [
+      d + ' × □ = ' + a + iga(a) + ' 되는 □를 구구단 ' + d + '단에서 찾아봐요. 나눗셈은 곱셈을 거꾸로 생각하는 거예요.',
+      '힌트: ' + d + ' × ' + prev + ' = ' + (d * prev) + eun(d * prev) + ' ' + a + '보다 작아요. ' + d + eul(d) + ' 한 번 더 더하면 ' + a + iga(a) + ' 될까요?',
+      '찾은 □가 몫이에요. ' + d + ' × □ = ' + a + '인지 꼭 확인해 봐요.'
+    ];
+  }
+  function hintDiv2(p) {
+    const d = p.b, a = p.a;
+    const ds = String(a).split('').map(Number);
+    let i = 0, cur = 0;
+    while (i < ds.length) { cur = cur * 10 + ds[i]; if (cur >= d) break; i++; }
+    const rest = ds.slice(i + 1);
+    const s = [];
+    s.push('앞자리부터 나눠요. ' + a + '의 앞부분 ' + cur + eul(cur) + ' ' + d + ro(d) + ' 나눠요. ' + mulBoundHint(d, cur) + ' ' + cur + eul(cur) + ' 넘지 않는 가장 큰 곱을 주는 수가 몫의 첫 숫자예요.');
+    if (rest.length) {
+      s.push(cur + '에서 (몫의 첫 숫자 × ' + d + ')를 빼요. 그 옆에 다음 자리 ' + rest[0] + eul(rest[0]) + ' 내려 붙이고 ' + (rest.length > 1 ? '한 자리씩 내려 가며 같은 방법을 반복해요.' : '내려온 수를 다시 ' + d + ro(d) + ' 나눠요.'));
+      s.push('내려온 수에 ' + d + iga(d) + ' 몇 번 들어가는지 구구단을 거꾸로 생각해 찾아요. 찾은 수가 몫의 다음 숫자예요. 몫을 다 찾고 남은 수가 ' + d + '보다 작으면 그게 나머지예요. 나머지는 항상 ' + d + '보다 작아야 해요.');
+    } else {
+      s.push(cur + '에서 (찾은 몫 × ' + d + ')를 빼면 그게 나머지예요. 나머지는 ' + d + '보다 작아야 해요.');
+      s.push('몫과 나머지가 맞는지 ' + d + ' × 몫 + 나머지 = ' + a + '인지 확인해 봐요.');
+    }
+    return s;
+  }
+  function hintDiv3(p) {
+    const a = p.a, d = p.b;
+    const s = [];
+    if (d % 10 === 0) {
+      const d1 = d / 10, a1 = Math.floor(a / 10);
+      s.push('어림하기: ' + d + eun(d) + ' 0을 하나 떼고 ' + a1 + ' ÷ ' + d1 + '처럼 생각해요. ' + mulBoundHint(d1, a1) + ' ' + a1 + eul(a1) + ' 넘지 않는 가장 큰 곱을 주는 수만큼이 몫의 어림값이에요.');
+    } else {
+      const dR = Math.round(d / 10) * 10;
+      s.push('어림하기: ' + d + eul(d) + ' ' + dR + '으로 어림해요. ' + mulBoundHint(dR, a) + ' ' + a + eul(a) + ' 넘지 않는 가장 큰 곱을 주는 수만큼이 몫의 어림값이에요.');
+    }
+    s.push('곱해서 빼기: 어림한 몫 × ' + d + eul(d) + ' 직접 계산해요. ' + d + ' × 어림한 몫이 ' + a + '보다 크면 몫을 1 작게 해요. ' + a + '에서 (' + d + ' × 몫)을 빼 봐요.');
+    s.push('나머지 확인: 뺀 값이 ' + d + '보다 작으면 그게 나머지예요. ' + d + '보다 크거나 같으면 몫을 1 키워서 다시 빼 봐요. 딱 떨어지면 나머지는 0이에요.');
+    return s;
+  }
+  function hintDiv4(p) {
+    const a = p.a, d = p.b;
+    const t = Math.floor(a / 10), ones = a % 10;
+    const s = [];
+    s.push('십의 자리 먼저: ' + a + '의 앞 두 자리 ' + t + eul(t) + ' ' + d + ro(d) + ' 나눠요. ' + mulBoundHint(d, t) + ' ' + t + eul(t) + ' 넘지 않는 가장 큰 곱을 주는 수가 십의 자리 몫이에요.');
+    s.push('빼고 내리기: ' + t + '에서 (십의 자리 몫 × ' + d + ')를 빼고, 그 옆에 ' + a + '의 일의 자리 ' + ones + eul(ones) + ' 내려 붙여요. (' + t + ' − 십의 자리 몫 × ' + d + ' = □ → 옆에 ' + ones + ' 내리기)');
+    s.push('일의 자리 나누기: 내려온 수를 다시 ' + d + ro(d) + ' 나눠요. ' + d + ' × □가 내려온 수를 넘지 않는 가장 큰 수가 되게 □를 찾으면 그게 일의 자리 몫이에요. 내려온 수에서 그 곱을 빼면 나머지! 나머지는 ' + d + '보다 작아야 해요. (내려온 수가 ' + d + '보다 작으면 일의 자리 몫은 0이고, 내려온 수가 그대로 나머지예요.)');
+    return s;
+  }
+  function hintOther(p) {
+    const st = p.stage || '', op = p.op || '';
+    if (st === 'mix') return ['괄호가 있으면 괄호 안을 먼저 계산해요. 그다음 곱셈·나눗셈을, 마지막에 덧셈·뺄셈을 왼쪽부터 차례대로 계산해요.'];
+    if (st === 'gcdlcm') return ['두 수를 함께 나눌 수 있는 수로 계속 나눠요. 최대공약수는 더 이상 나눌 수 없을 때 왼쪽에 남은 수들의 곱이에요. 최소공배수는 왼쪽 수들과 맨 아래 수들을 모두 곱한 거예요.'];
+    if (st === 'reduce') return ['분자와 분모를 같은 수로 계속 나눠요. 더 이상 같은 수로 나눌 수 없을 때까지 나누면 기약분수예요.'];
+    if (st === 'frac1') return ['분모가 같으면 분모는 그대로 두고 분자끼리만 더하거나 빼요. 가분수가 나오면 대분수로 바꿔요.'];
+    if (st === 'frac2') return ['자연수는 자연수끼리, 분수는 분수끼리 계산해요. 분자끼리 뺄 수 없으면 자연수 1을 분수로 바꿔 빌려 와요.'];
+    if (st === 'fracad') return ['분모가 다르면 분모를 같게(통분) 만든 뒤 분자끼리만 더하거나 빼요. 분모는 그대로예요.'];
+    if (st === 'fracmul') return ['분자는 분자끼리, 분모는 분모끼리 곱해요. 대분수는 가분수로 바꾼 뒤 곱하고, 답은 기약분수로 써요.'];
+    if (st === 'fracdiv1') return ['분수 ÷ 자연수는 분수 × (자연수의 역수)예요. 분모에 그 자연수를 곱한 뒤 약분해요.'];
+    if (st === 'fracdiv2') return ['분수 ÷ 분수는 나누는 분수를 뒤집어(역수) 곱해요. 앞 분수는 그대로 두고 뒤 분수만 뒤집어요.'];
+    if (st === 'dec1' || st === 'dec2') return ['소수점의 자리를 맞춰 세로로 써요. 자연수처럼 같은 자리끼리 더하거나 빼고, 답에도 소수점을 그대로 내려 써요.'];
+    if (st === 'decmul') return ['소수를 자연수처럼 곱한 다음, 두 수의 소수점 아래 자릿수를 합한 만큼 답의 소수점을 왼쪽으로 옮겨요.'];
+    if (st === 'decdiv1') return ['나누는 수가 자연수면 소수점 위치는 그대로 두고 자연수 나눗셈처럼 큰 자리부터 나눠요. 몫의 소수점은 나누어지는 수의 소수점과 같은 자리에 찍어요.'];
+    if (st === 'decdiv2') return ['나누는 수가 소수면 두 수의 소수점을 똑같이 오른쪽으로 옮겨 나누는 수를 자연수로 만들어요. 몫의 소수점 자리에 주의해요.'];
+    if (st === 'add2a') return ['같은 자리끼리 맞춰 써요. 일의 자리부터 차례로 더해요. (올림이 없는 덧셈이에요)'];
+    if (st === 'sub2a' || st === 'sub21') return ['같은 자리끼리 맞춰 써요. 위 숫자가 아래 숫자보다 크면 그냥 빼면 돼요. 일의 자리부터 차례대로 빼요.'];
+    if (st === 'mul1' || st === 'mul2') return ['구구단 ' + p.a + '단에서 ' + p.a + ' × ' + p.b + '를 찾아봐요. 헷갈리면 ' + p.a + ' × ' + (p.b - 1) + ' = ' + (p.a * (p.b - 1)) + '에서 ' + p.a + eul(p.a) + ' 한 번 더해요.'];
+    if (st === 'mul3') return ['일의 자리부터 곱해요. 일의 자리에서 올린 수는 십의 자리에 더하고, 십의 자리에서 올린 수는 백의 자리에 더해요.'];
+    if (st === 'mul4' || st === 'mul5') return ['곱하는 수의 일의 자리로 곱한 값은 그 자리에, 십의 자리로 곱한 값은 한 칸 왼쪽에 써요. 두 줄을 더하면 답이에요.'];
+    if (st === 'ten') {
+      if (op === '+') return ['□와 더해서 10이 되는 수를 찾아요. 10은 1과 9, 2와 8, 3과 7, 4와 6, 5와 5로 모을 수 있어요.'];
+      if (op === '-') return ['10에서 몇을 빼면 돼요. 10을 몇과 몇으로 가르면 되는지 생각해 봐요. 10은 1과 9, 2와 8, 3과 7, 4와 6, 5와 5로 가를 수 있어요.'];
+      return ['두 수를 모으면 10이 돼요. 10을 두 수로 가를 때도 □와 다른 수를 더해서 10이 되는지 생각해 봐요.'];
+    }
+    if (st === 'bond9' || op === 'bond') return ['두 수를 모으면 위의 수가 돼요. 위의 수를 두 수로 가를 때도 □와 다른 수를 더해서 위의 수가 되는지 생각해 봐요.'];
+    if (st === 'three' || op === '+3' || op === '-3') {
+      if (op === '+3') return ['세 수를 더할 때는 10이 되는 두 수를 먼저 모으면 쉬워요. 열이 되는 짝을 찾아 먼저 더해요.'];
+      return ['세 수를 뺄 때는 앞에서부터 차례대로 빼요. 10에서 먼저 빼면 쉬운 경우도 있어요.'];
+    }
+    if (st === 'blank') return ['□가 더해야 할 수인지 답인지 찾아요. 덧셈이면 □ = 합 − 다른 수, 뺄셈이면 □ = 빼어지는 수 − 차예요.'];
+    if (op === '+') return ['같은 자리끼리 맞춰 써요. 일의 자리부터 더하다가 합이 10이 넘으면 윗자리로 1을 올려 적어요.'];
+    if (op === '-') return ['같은 자리끼리 맞춰 써요. 위 숫자가 더 작으면 윗자리에서 10을 빌려 와요. 빌려준 자리는 1 작아지는 걸 잊지 마요.'];
+    if (op === '×') return ['한 자리씩 곱해서 자리를 맞춰 더해요. 구구단을 정확히 외운 것이 기본이에요.'];
+    if (op === '÷') return ['나누는 수 × 몫이 나누어지는 수를 넘지 않는지 곱해서 확인해요. 나머지는 항상 나누는 수보다 작아야 해요.'];
+    return ['차분히 한 단계씩 계산해 봐요. 헷갈리면 지우고 다시 해도 괜찮아요.'];
+  }
+  function hintSteps(p) {
+    const st = p.stage || '';
+    if (st === 'div3' || st === 'div4' || st === 'div2' || st === 'div1') {
+      if (st === 'div4') return hintDiv4(p);
+      if (st === 'div3') return hintDiv3(p);
+      if (st === 'div2') return hintDiv2(p);
+      return hintDiv1(p);
+    }
+    if (p.op === '÷' && p.kind === 'qr') return hintDiv2(p);
+    if (p.op === '÷' && p.kind === 'int' && !p.expr) return hintDiv1(p);
+    return hintOther(p);
+  }
+
+  const api = { gcd, STAGES, STAGE, STD, TAGS, generate, isCorrect, classify, questionText, answerText, decStr, hundredthsStr, parseDec, makeRng, R, digits, hintSteps };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(this);

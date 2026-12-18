@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.19';
+const APP_VER = 'v2.19.1';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -454,6 +454,27 @@ function fieldsFor(p) {
   if (p.kind === 'frac') return [{ k: 'w', lab: '자연수', v: '' }, { k: 'n', lab: '분자', v: '' }, { k: 'd', lab: '분모', v: '' }];
   return [{ k: 'v', lab: '', v: '' }];
 }
+// ---------- 💡 힌트 (풀이 순서 안내) ----------
+function hintCardHTML(p, overlay) {
+  const steps = E.hintSteps(p) || [], q = E.questionText(p);
+  const body = steps.length > 1
+    ? steps.map((t, i) => {
+        const m = /^([^:]{1,10}):\s*(.*)$/.exec(t);
+        return '<div class="hstep"><i>' + (i + 1) + '</i><span>' + (m ? '<b>' + esc(m[1]) + '</b> ' + esc(m[2]) : esc(t)) + '</span></div>';
+      }).join('')
+    : '<div class="htip">' + esc(steps[0] || '') + '</div>';
+  return '<div class="hintcard ' + (overlay ? 'overlay' : 'flow') + '" id="hintCard" role="note" aria-label="풀이 힌트" hidden>' +
+    '<div class="hhead"><span class="hq">' + esc(q) + '</span><span class="hsub">이렇게 풀어 봐요</span></div>' +
+    '<div class="hbody">' + body + '</div></div>';
+}
+function mountHint(p) {
+  const qa = document.getElementById('qa'); if (!qa) return;
+  const work = document.getElementById('work');
+  // 세로 나눗셈(몫·나머지 입력칸이 #work 밖에 있음)은 칸 위에 겹쳐 열고, 나머지는 문제 아래에 붙여 연다
+  if (p.op === '÷' && p.kind === 'qr' && work) work.insertAdjacentHTML('beforeend', hintCardHTML(p, true));
+  else qa.insertAdjacentHTML('beforeend', hintCardHTML(p, false));
+}
+
 function play() {
   const s = session; if (!s) return go('home');
   const p = s.p;
@@ -463,8 +484,9 @@ function play() {
   const pct = s.type === 'diag' ? Math.min(100, Math.round((Date.now() - s.start) / DIAG_MS * 100)) : Math.round(s.idx / s.n * 100);
   const count = s.type === 'diag' ? '' : (s.idx + 1) + ' / ' + s.n;
   $app.innerHTML = '<div class="top"><button class="x" id="quit" aria-label="그만하기">✕</button><div class="prog"><i style="width:' + pct + '%"></i></div>' + bananaPill() + '</div>' +
-    '<div class="qhead"><span>' + esc(label) + '</span><span>' + count + '</span></div>' +
+    '<div class="qhead"><span>' + esc(label) + '</span><span class="qhead-r"><span>' + count + '</span><button class="hintbtn" id="hintBtn" type="button" aria-expanded="false">💡 힌트</button></span></div>' +
     '<div class="qarea" id="qa">' + problemHTML(p) + '</div>' + keysHTML(p);
+  mountHint(p);
   bindPlay(p);
   const qa = document.getElementById('qa'); if (qa) { qa.classList.remove('enter'); void qa.offsetWidth; qa.classList.add('enter'); }
   if (p.layout === 'v') setupCanvas();
@@ -547,6 +569,15 @@ function renderFields() {
   document.getElementById('ansrow').innerHTML = cells(v || '', session.w) || '';
 }
 function bindPlay(p) {
+  const hb = document.getElementById('hintBtn'), hc = document.getElementById('hintCard');
+  if (hb && hc) hb.onclick = () => {
+    const open = hc.hidden;
+    hc.hidden = !open;
+    hb.setAttribute('aria-expanded', open ? 'true' : 'false');
+    hb.classList.toggle('on', open);
+    const w = document.getElementById('work'); if (w) w.classList.toggle('hint-on', open);
+    sTap();
+  };
   document.getElementById('quit').onclick = () => quitAsk();
   document.querySelectorAll('.keys button[data-k]').forEach(b => b.onclick = () => key(b.dataset.k));
   const clr = document.getElementById('clr'); if (clr) clr.onclick = () => clearCanvas();
@@ -719,8 +750,10 @@ function setupCanvas() {
     const units = (work.offsetHeight - 20) / 44;
     let other = 40; ['.top', '.qhead', '.tools', '.keys', '#fl'].forEach(q => { const el = document.querySelector(q); if (el) other += el.offsetHeight; });
     const byH = (innerHeight - other) / units;
-    const cw = Math.floor(Math.max(44, Math.min(byW, Math.max(byH, 56), 84)));
+    let cw = Math.floor(Math.max(44, Math.min(byW, Math.max(byH, 44), 84)));
     work.style.setProperty('--cw', cw + 'px');
+    // 한 화면(예: 390×844)을 넘으면 칸을 조금씩 줄여 키패드가 잘리지 않게 한다
+    while (cw > 44 && document.documentElement.scrollHeight > innerHeight) { cw = Math.max(44, cw - 2); work.style.setProperty('--cw', cw + 'px'); }
     return cw;
   };
   const fit = () => { const cw = sizeCells(); const r = work.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width * d; cv.height = r.height * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineWidth = Math.max(3.2, cw / 13); cx.lineCap = cx.lineJoin = 'round'; cx.strokeStyle = '#e8483b'; redraw(); };
