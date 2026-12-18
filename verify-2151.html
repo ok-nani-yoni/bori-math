@@ -72,6 +72,36 @@ function snapActor(d,an){
 }
 window.snap=(id)=>['main','sub'].map(an=>snapActor(W(id).d,an));
 window.errors=(id)=>{const w=W(id).w;return {errs:w.__errs||[], app:(W(id).d.querySelector('#app')||{}).textContent?.slice(0,60), ver:(W(id).w.APP_VER||'')};};
+window.quickSeed=(id,key,src)=>{
+  const f=document.getElementById(id);
+  return new Promise(async res=>{
+    f.src='about:blank'; await sleep(80);
+    let m=null, tries=0;
+    f.src=src;
+    while(tries<4000){ const d=f.contentDocument; const a=d&&d.querySelector('.actor.main');
+      if(a&&a.style.left&&/^41\.00%$/.test(a.style.left)){ m=measure(id); break; }
+      await sleep(3); tries++; }
+    if(!m){ res(null); return; }
+    const P=(an,u,v)=>{const a=m.actors[an];return [(a.u0+u*a.rw)*100,(a.v0+v*a.rh)*100];};
+    const a=P('main',.2,.62), b=P('main',.02,.35), c=P('sub',.15,.55);
+    const S=baseState();
+    S.items.stickers=[
+      {id:'pencil',x:a[0],y:a[1],s:1,r:20,page:0,anchor:'main',side:'front',layer:'front'},
+      {id:'balloon',x:b[0],y:b[1],s:1,r:0,page:0,anchor:'main',side:'front',layer:'front'},
+      {id:'wand',x:c[0],y:c[1],s:1,r:-15,page:0,anchor:'sub',side:'front',layer:'front'}];
+    localStorage.setItem(key,JSON.stringify(S));
+    res({tries:tries, m:m, state:S.items.stickers.map(k=>({id:k.id,x:+k.x.toFixed(2),y:+k.y.toFixed(2)}))});
+  });
+};
+window.reload=id=>new Promise(res=>{const f=document.getElementById(id);f.addEventListener('load',()=>setTimeout(res,400),{once:true});f.src=f.src;});
+window.prepare2=async()=>{
+  const r1=await quickSeed('f1','yeonsan.v1','./index.html?v=56');
+  const r2=await quickSeed('f2','carrot.v1','./carrot/index.html?v=46');
+  await reload('f1'); await reload('f2');
+  hookErrors('f1'); hookErrors('f2');
+  const s1=snap('f1'), s2=snap('f2');
+  return {r1:r1&&r1.state, r2:r2&&r2.state, tries:[r1&&r1.tries,r2&&r2.tries], main1:s1[0], main2:s2[0], sub1:s1[1], sub2:s2[1]};
+};
 window.prepare=async()=>{
   await loadFrame('f1','./index.html?v=56'); await loadFrame('f2','./carrot/index.html?v=46');
   hookErrors('f1');hookErrors('f2');
