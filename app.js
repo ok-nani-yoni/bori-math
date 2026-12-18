@@ -5,9 +5,9 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = '12.22-설정화면';
+const APP_VER = '12.23-설정익힘14일';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
-const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 5;  // 서로 다른 날 5일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
+const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
 
 // ---------- 날짜 (기기 시간 기준) ----------
@@ -143,7 +143,7 @@ function unlocked(id) { // 익힌 단계 + 지금 단계
   return st(id).mastered || id === focusStage();
 }
 function recentAcc(id) { const h = st(id).hist.slice(-MASTER_N); return h.length ? h.filter(Boolean).length / h.length : null; }
-// 익힘 조건: 서로 다른 날 5일 이상 풀고 + 최근 20문제 중 18문제 이상 맞히기 (둘 다 채워야 다음 단계)
+// 익힘 조건: 서로 다른 날 14일 이상 풀고 + 최근 20문제 중 18문제 이상 맞히기 (둘 다 채워야 다음 단계)
 function masteryInfo(id) {
   const x = st(id), h = (x.hist || []).slice(-MASTER_N), ok = h.filter(Boolean).length, days = (x.days || []).length;
   return { days, ok, n: h.length, daysNeed: MASTER_DAYS, okNeed: MASTER_OK, nNeed: MASTER_N,
@@ -288,7 +288,7 @@ function home() {
     (S.gradeUp ? '<button class="goal" id="gup" style="background:#e9fbf5">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 바나나 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
     '<p class="muted center" style="margin:0">' + streakHint() + '</p>' +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
-    '<div class="card" style="padding:10px 14px;display:grid;gap:5px"><div class="muted" style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(f.name) + ' 익히기</span><span><b>' + masteryText(f.id) + '</b></span></div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="font-size:13px">서로 다른 날 5일 이상 풀고 최근 20문제 중 18문제를 맞히면 다음 단계가 열려요.</div></div>' +
+    '<div class="card" style="padding:10px 14px;display:grid;gap:5px"><div class="muted" style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(f.name) + ' 익히기</span><span><b>' + masteryText(f.id) + '</b></span></div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="font-size:13px">서로 다른 날 14일 이상 풀고 최근 20문제 중 18문제를 맞히면 다음 단계가 열려요.</div></div>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
     '<button class="stkbtn" id="stkbtn" type="button">✨ 스티커 꾸미기</button>' +
     '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게' + (shopNew() ? ' <span class="dot">N</span>' : '') + '</button></div>' +
@@ -669,7 +669,7 @@ function result(o) {
     '<div class="kpis"><div><b>' + o.ok + '/' + o.tot + '</b>맞힘</div><div><b>' + (o.earned || 0) + '</b>바나나</div><div><b>' + S.streak.count + '일</b>연속</div></div>' +
     (o.streakBonus ? '<div class="card center pop" style="background:linear-gradient(135deg,#fff3c4,#ffd6e7)"><h3 style="margin:0">🔥 ' + S.streak.count + '일 연속 달성!</h3><p style="margin:6px 0 0">연속 출석 보너스 <b>바나나 ' + o.streakBonus + '개</b>를 받았어!</p></div>' : '') +
     (un.length ? '<div class="card center"><h3>새 단계 열림!</h3><p>' + un.map(esc).join(', ') + ' 익힘 완료. 보너스 바나나 10개!</p></div>' : '') +
-    (o.kind !== 'weekly' ? '<div class="card"><div class="muted">' + esc(f.name) + ' 익히기</div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="margin-top:4px"><b>' + masteryText(f.id) + '</b> · 서로 다른 날 5일 이상 풀고, 최근 20문제 중 18문제를 맞히면 다음 단계가 열려요.</div></div>' : '') +
+    (o.kind !== 'weekly' ? '<div class="card"><div class="muted">' + esc(f.name) + ' 익히기</div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="margin-top:4px"><b>' + masteryText(f.id) + '</b> · 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제를 맞히면 다음 단계가 열려요.</div></div>' : '') +
     '<p class="center">' + (pct >= 90 ? '완벽에 가까워! 보리가 바나나 파티를 열었어.' : pct >= 70 ? '잘했어! 헷갈린 건 몽글이가 내일 다시 가져올게.' : '오늘도 끝까지 했다는 게 제일 멋져. 내일 또 하자!') + '</p>' +
     '<button class="main" id="h">홈으로</button></div>';
   if (un.length || pct >= 90 || o.streakBonus) { sYay(); setTimeout(() => confetti(o.streakBonus ? 36 : 24), 300); }
@@ -685,7 +685,7 @@ function map() {
     '<div class="path">' + E.STAGES.map((s, i) => {
       const x = st(s.id), cls = x.mastered ? 'ok' : s.id === f ? 'cur' : 'lock', future = !inRange(s);
       return '<button class="stone ' + cls + '" data-id="' + s.id + '"><span class="n">' + (x.mastered ? '★' : i + 1) + '</span><span class="grow">' + esc(s.name) +
-        '<small>' + s.grade + ' ' + s.sem + '학기' + (s.id === f ? ' · 지금 여기!' : schoolNow(s) ? ' · 학교에서 지금 배워요' : future && !x.mastered ? ' · ' + s.g + '학년이 되면 열려요' : '') + '</small>' + (s.id === f ? '<span class="meter"><i style="width:' + Math.round(masteryProgress(s.id) * 100) + '%"></i></span><small>익히기 ' + masteryText(s.id) + ' (5일 · 18/20문제 필요)</small>' : '') + '</span></button>';
+        '<small>' + s.grade + ' ' + s.sem + '학기' + (s.id === f ? ' · 지금 여기!' : schoolNow(s) ? ' · 학교에서 지금 배워요' : future && !x.mastered ? ' · ' + s.g + '학년이 되면 열려요' : '') + '</small>' + (s.id === f ? '<span class="meter"><i style="width:' + Math.round(masteryProgress(s.id) * 100) + '%"></i></span><small>익히기 ' + masteryText(s.id) + ' (14일 · 18/20문제 필요)</small>' : '') + '</span></button>';
     }).join('') + '</div>';
   document.getElementById('back').onclick = () => go('home');
   document.querySelectorAll('.stone').forEach(b => b.onclick = () => {
