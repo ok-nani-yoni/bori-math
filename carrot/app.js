@@ -5,7 +5,13 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.12';
+const APP_VER = 'v2.13';
+// 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2·3번은 꾸미기 가게에서 당근으로 산다
+const STK_PAGES = [
+  { name: '🥕 당근밭', title: '당근밭', emoji: '🥕', price: 0 },
+  { name: '🍓 딸기 소풍', title: '딸기 소풍', emoji: '🍓', price: 15 },
+  { name: '🌈 무지개 구름', title: '무지개 구름', emoji: '🌈', price: 25 }
+];
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -42,10 +48,26 @@ if (!S.stkLayer1) { (S.items.stickers || []).forEach(k => { k.layer = stkDefault
 if (!S.bestStreak) S.bestStreak = S.streak.count || 0;
 // 12/20: 연속 출석 마일스톤 보너스를 받은 날 목록 (예전 기록에는 없으니 한 번 만들어 둔다)
 if (!S.streak.bonus) S.streak.bonus = [];
-// 12/20: 꾸미기 페이지(마당) — 처음엔 1페이지, 조건을 채우면 2·3페이지가 열린다
-if (!(S.stkPages >= 1)) S.stkPages = 1;
-if (S.pageNew == null) S.pageNew = -1;
-if (!(S.stkPage >= 0 && S.stkPage <= 2)) S.stkPage = 0;
+// 12/21: 꾸미기 배경 — 예전에는 조건을 채우면 2·3페이지(마당)가 열렸는데, 이제 꾸미기 가게에서 산다.
+// 예전 기록에서 이미 열어 둔 배경은 그대로 가지고 있게 한 번 옮긴다 (S.bgOwned = 가진 배경 번호)
+function bgMigrate() {
+  if (!Array.isArray(S.bgOwned)) {
+    const oldN = Math.max(1, Math.min(STK_PAGES.length, S.stkPages | 0));
+    const m = E.STAGES.filter(sg => S.stages && S.stages[sg.id] && S.stages[sg.id].mastered).length;
+    const st = (S.streak && S.streak.count) | 0;
+    const dd = {}; (S.log || []).forEach(l => { if (l && l.d) dd[l.d] = 1; });
+    const days = Object.keys(dd).length;
+    const opened = Math.max(oldN, 1 + ((st >= 3 || days >= 3 || m >= 3) ? 1 : 0) + ((st >= 7 || days >= 7 || m >= 6) ? 1 : 0));
+    S.bgOwned = [];
+    for (let i = 0; i < Math.min(STK_PAGES.length, opened); i++) S.bgOwned.push(i);
+    S.pageNew = -1; S.pageNewN = 0;
+  }
+  S.bgOwned = S.bgOwned.filter((v, i, a) => isFinite(v) && v === (v | 0) && v >= 0 && v < STK_PAGES.length && a.indexOf(v) === i).sort((a, b) => a - b);
+  if (S.bgOwned.indexOf(0) < 0) S.bgOwned.unshift(0);
+  if (S.bgOwned.indexOf(S.stkPage | 0) < 0) S.stkPage = 0;
+  save();
+}
+bgMigrate();
 // 12/17: 학년 기록 (처음엔 2026학년도 1학년, 학습 리포트에서 바꿀 수 있음)
 if (!S.grade) { S.grade = { g: 1, sy: 2026 }; save(); }
 if (!S.lastGrade) { S.lastGrade = Math.max(1, Math.min(6, S.grade.g + (new Date().getMonth() >= 2 ? new Date().getFullYear() : new Date().getFullYear() - 1) - S.grade.sy)); save(); }
@@ -274,7 +296,6 @@ function home() {
     '</div><div class="pool"></div>' + stkBoardHTML() +
     '</div>' +
     (stkEdit ? stkPanelHTML() : '<div class="menu">' +
-    (S.pageNew >= 0 ? '<button class="goal" id="pgNew" style="background:linear-gradient(135deg,#fff3c4,#ffd6e7)">🎉 <b>새 꾸미기 마당' + ((S.pageNewN || 1) > 1 ? ' ' + S.pageNewN + '개가' : '이') + ' 열렸어!</b><span>' + esc(STK_PAGES[S.pageNew].name) + ' (눌러서 보기)</span></button>' : '') +
     (S.gradeUp ? '<button class="goal" id="gup" style="background:#e9fbf5">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 당근 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
     '<p class="muted center" style="margin:0">' + streakHint() + '</p>' +
     '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
@@ -295,9 +316,8 @@ function home() {
   document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
   document.getElementById('map').onclick = () => go('map');
-  document.getElementById('shop').onclick = () => go('shop');
-  const gb = document.getElementById('goal'); if (gb) gb.onclick = () => go('shop');
-  const pgN = document.getElementById('pgNew'); if (pgN) pgN.onclick = () => { const i = S.pageNew; S.pageNew = -1; if (i >= 0) { stkPage = i; S.stkPage = i; } save(); sYay(); setTimeout(() => confetti(24), 250); go('home'); };
+  document.getElementById('shop').onclick = () => { shopTab = 'all'; tryId = ''; tryBg = -1; go('shop'); };
+  const gb = document.getElementById('goal'); if (gb) gb.onclick = () => { shopTab = 'all'; tryId = ''; tryBg = -1; go('shop'); };
   const gu = document.getElementById('gup'); if (gu) { setTimeout(() => confetti(20), 400); gu.onclick = () => { S.gradeUp = 0; save(); home(); }; }
 }
 
@@ -620,7 +640,6 @@ function finishSession() {
     }
   }
   if (kind === 'weekly') S.checks.push({ date: today(), type: 'weekly', n: tot, acc: tot ? ok / tot : 0, avgSec: tot ? sec / tot : 0, focus: focusStage(), tags });
-  stkPagesCheck();
   save();
   go('result', { kind, tot, ok, earned: s.earned, unlocked: s.unlocked, streakUp, streakBonus, avg: tot ? sec / tot : 0 });
 }
@@ -722,52 +741,55 @@ function map() {
   });
 }
 
-// ---------- 꾸미기 페이지 (마당) ----------
-// 1페이지는 처음부터, 2·3페이지는 연속 출석·누적 학습일·익힌 단계로 열린다.
-const STK_PAGES = [
-  { name: '🥕 당근밭', need: '' },
-  { name: '🍓 딸기 소풍', need: '3일 연속 출석(또는 누적 3일 학습·3단계 익힘)' },
-  { name: '🌈 무지개 구름', need: '7일 연속 출석(또는 누적 7일 학습·6단계 익힘)' }
-];
-let stkPage = Math.min(2, Math.max(0, S.stkPage | 0));
-function studyDays() { const d = {}; (S.log || []).forEach(l => { if (l && l.d) d[l.d] = 1; }); return Object.keys(d).length; }
-function stkPageOpen(i) {
-  if (i <= 0) return true;
-  const m = masteredCount(), s = S.streak.count || 0, d = studyDays();
-  return i === 1 ? (s >= 3 || d >= 3 || m >= 3) : (s >= 7 || d >= 7 || m >= 6);
+// ---------- 꾸미기 배경 (마당) ----------
+// 1번 배경은 처음부터 무료로 가지고, 2·3번 배경은 꾸미기 가게에서 당근으로 산다.
+let stkPage = Math.min(STK_PAGES.length - 1, Math.max(0, S.stkPage | 0));
+function bgOwned(i) { return i === 0 || (Array.isArray(S.bgOwned) && S.bgOwned.indexOf(i) >= 0); }
+function bgOwnedCount() { return STK_PAGES.filter((_, i) => bgOwned(i)).length; }
+let bgPickOpen = false;
+function closeBgPick() { const el = document.getElementById('bgPick'); if (el) el.remove(); bgPickOpen = false; }
+// 홈 화면 배경 배지에서 여는 '배경 고르기' — 가진 배경은 눌러서 바로 바꾸고, 잠긴 배경은 꾸미기 가게로 안내
+function openBgPick() {
+  closeBgPick();
+  const rows = STK_PAGES.map((p, i) => {
+    const mine = bgOwned(i), cur = stkPage === i;
+    return '<button class="bgopt' + (cur ? ' on' : '') + (mine ? '' : ' lock') + '" data-' + (mine ? 'bgset' : 'bgbuy') + '="' + i + '">' +
+      '<span class="bgsw pg' + i + '">' + p.emoji + '</span><span class="grow" style="text-align:left"><b class="jua">' + esc(p.title) + '</b>' +
+      '<small>' + (cur ? '지금 이 배경이에요 ✓' : mine ? '눌러서 이 배경으로 바꾸기' : '🔒 ' + A.banana(14) + ' ' + p.price + ' · 꾸미기 가게에서 사요') + '</small></span></button>';
+  }).join('');
+  const fb = document.createElement('div');
+  fb.className = 'fb bgpick'; fb.id = 'bgPick';
+  fb.innerHTML = '<div class="row" style="justify-content:space-between;margin-bottom:10px"><b class="jua" style="font-size:22px">🖼️ 배경 고르기</b><button class="x" id="bgPickClose" aria-label="닫기">✕</button></div><div class="bgopts">' + rows + '</div>';
+  document.body.appendChild(fb);
+  bgPickOpen = true;
+  document.getElementById('bgPickClose').onclick = () => { sTap(); closeBgPick(); };
+  fb.querySelectorAll('[data-bgset]').forEach(b => b.onclick = () => { const i = +b.dataset.bgset; closeBgPick(); stkPageGo(i); });
+  fb.querySelectorAll('[data-bgbuy]').forEach(b => b.onclick = () => { const i = +b.dataset.bgbuy; closeBgPick(); bgShopGo(i); });
 }
-// 조건을 채운 페이지는 한 번 열리면 계속 열려 있다 (S.stkPages = 열린 페이지 수)
-function stkPagesCheck() {
-  let opened = 1;
-  for (let i = 1; i < STK_PAGES.length; i++) if (stkPageOpen(i)) opened = i + 1;
-  if (opened > (S.stkPages || 1)) { S.pageNewN = opened - (S.stkPages || 1); S.stkPages = opened; S.pageNew = opened - 1; save(); return opened - 1; }
-  return -1;
+// 아직 안 산 배경을 누르면 꾸미기 가게의 '배경' 칸으로 데려가 그 배경을 골라 둔다
+function bgShopGo(i) {
+  closeBgPick();
+  shopTab = 'bgpage'; tryBg = i; tryId = '';
+  if (i >= 0 && !bgOwned(i)) toast('🔒 ' + STK_PAGES[i].name + ' — 꾸미기 가게에서 당근 ' + STK_PAGES[i].price + '개로 살 수 있어요!');
+  go('shop');
 }
 function stkPageBarHTML() {
-  if (!(stkPage >= 0 && stkPage < (S.stkPages || 1))) stkPage = 0; // 기록을 되돌렸을 때 잠긴 마당에 있지 않게
-  const p = stkPage, n = STK_PAGES.length, nx = p + 1;
-  const nxOpen = nx < n && nx + 1 <= (S.stkPages || 1);
+  const p = stkPage, n = STK_PAGES.length, pv = p - 1, nx = p + 1;
+  const pvLock = pv >= 0 && !bgOwned(pv), nxLock = nx < n && !bgOwned(nx);
   return '<div class="pagebar">' +
-    '<button class="pgarr' + (p <= 0 ? ' off' : '') + '" data-pgd="-1" aria-label="앞 마당">◀</button>' +
-    '<button class="pgname" data-pgname="1" aria-label="지금 마당">' + esc(STK_PAGES[p].name) + '<span class="pgno">' + (p + 1) + '/' + n + '</span></button>' +
-    '<button class="pgarr' + (nx >= n ? ' off' : '') + '" data-pgd="1" aria-label="다음 마당">' + (nx < n && !nxOpen ? '🔒' : '▶') + '</button>' +
+    '<button class="pgarr' + (pv < 0 ? ' off' : '') + '" data-pgd="-1" aria-label="앞 배경">' + (pvLock ? '🔒' : '◀') + '</button>' +
+    '<button class="pgname" data-pgpick="1" aria-label="배경 고르기">' + esc(STK_PAGES[p].name) + '<span class="pgno">' + (p + 1) + '/' + n + '</span><span class="pgdown">▾</span></button>' +
+    '<button class="pgarr' + (nx >= n ? ' off' : '') + '" data-pgd="1" aria-label="다음 배경">' + (nxLock ? '🔒' : '▶') + '</button>' +
     '</div>';
 }
 function stkBindPageBar() {
   document.querySelectorAll('[data-pgd]').forEach(b => b.onclick = () => stkPageGo(stkPage + (+b.dataset.pgd)));
-  const nm = document.querySelector('[data-pgname]'); if (nm) nm.onclick = () => {
-    const nx = stkPage + 1;
-    if (nx < STK_PAGES.length && nx + 1 > (S.stkPages || 1)) toast('🔒 ' + STK_PAGES[nx].name + ' — ' + STK_PAGES[nx].need + ' 하면 열려요!');
-    else toast('지금 ' + (stkPage + 1) + '번째 마당이에요.');
-  };
+  const pick = document.querySelector('[data-pgpick]'); if (pick) pick.onclick = () => { sTap(); openBgPick(); };
 }
 function stkPageGo(i) {
   if (i < 0 || i >= STK_PAGES.length || i === stkPage) return;
-  if (i + 1 > (S.stkPages || 1)) {
-    // 조건을 막 채웠는데 아직 확인 전이면 여기서 열어 준다
-    if (stkPageOpen(i)) { S.stkPages = i + 1; }
-    else { toast('🔒 ' + STK_PAGES[i].name + ' — ' + STK_PAGES[i].need + ' 하면 열려요!'); return; }
-  }
+  if (!bgOwned(i)) { sTap(); bgShopGo(i); return; }   // 아직 안 산 배경은 꾸미기 가게로 안내
+  closeBgPick();
   stkPage = i; stkSel = null; S.stkPage = i; save(); sTap(); go('home');
 }
 function toast(msg) {
@@ -969,9 +991,10 @@ function stkNodeHTML(k, zm) {
     '<div class="stkmv"><div class="stkrt" style="transform:rotate(' + (k.r || 0) + 'deg)">' + pic + '</div></div>' +
     (on ? '<button class="stkx" data-unstick="' + esc(k.id) + '" aria-label="떼기">✕</button>' : '') + '</div>';
 }
-function stkBoardHTML(extra) {
+function stkBoardHTML(extra, page) {
   const zm = stkZMap();
-  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + stkPageList().map(k => stkNodeHTML(k, zm)).join('') + (extra || '') + '</div>';
+  const L = (page == null || page === stkPage) ? stkPageList() : stkList().filter(k => k.page === page);
+  return '<div class="stkboard' + (stkEdit ? ' edit' : '') + '" id="board">' + L.map(k => stkNodeHTML(k, zm)).join('') + (extra || '') + '</div>';
 }
 // 보드 위에서 그 스티커의 DOM 요소를 찾는다
 function stkEl(id) {
@@ -1079,7 +1102,7 @@ function stkSelBarInner() {
 }
 function stkSelHTML() {
   return stkSelNow() ? '<div class="stksel">' + stkSelBarInner() + '</div>'
-    : '<p class="muted" style="margin:0">붙인 스티커를 손가락으로 끌어 옮겨 보세요. 아래 스티커함에서 톡 누르면 붙어요.</p>';
+    : '<p class="muted" style="margin:0">' + (stkEdit && yardEditChar === 'bg' ? '배경 소품을 골라 배경을 꾸며 보세요. 위 배경 배지를 누르면 배경도 바꿀 수 있어요.' : '붙인 스티커를 손가락으로 끌어 옮겨 보세요. 아래 스티커함에서 톡 누르면 붙어요.') + '</p>';
 }
 function stkBindSelBar() {
   const p = document.getElementById('stkpanel'); if (!p) return;
@@ -1189,11 +1212,12 @@ function yardStart() {
     const svg = el.querySelector(sel), body = el.querySelector('.abody');
     if (!svg || !body) return null;
     const ed = YARD_EDIT[key] || { x: hx, y: hy, z: 1 };
+    const bgOnly = yard.edit && yardEditChar === 'bg';      // 배경만 꾸미는 중 — 두 캐릭터는 숨긴다
     const solo = yard.edit && yardEditChar !== 'bg';        // 한 명만 골라 꾸미는 중
     const pick = !solo || yardEditChar === key;             // 지금 꾸미는 캐릭터인가
-    const a = { key: key, el: el, svg: svg, body: body, fx: hx, fy: hy, hidden: solo && !pick,
-      zoom: yard.edit && pick ? ed.z : 1,
-      homeX: yard.edit && pick ? 50 : hx, homeY: yard.edit && pick ? ed.y : hy,
+    const a = { key: key, el: el, svg: svg, body: body, fx: hx, fy: hy, hidden: bgOnly || (solo && !pick),
+      zoom: yard.edit && pick && !bgOnly ? ed.z : 1,
+      homeX: yard.edit && pick && !bgOnly ? 50 : hx, homeY: yard.edit && pick && !bgOnly ? ed.y : hy,
       x: 0, y: 0, tx: 0, ty: 0, dir: key === 'main' ? 1 : -1, speed: sp,
       rest: 0, poke: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1 };
     a.x = a.tx = a.homeX; a.y = a.ty = a.homeY;
@@ -1411,10 +1435,14 @@ function needMet(it) { if (!it.need) return true; if (it.need.streak) return (S.
 function needProgress(it) { return it.need.streak ? Math.min(S.bestStreak || 0, it.need.streak) + ' / ' + it.need.streak + '일' : Math.min(masteredCount(), it.need.mastered) + ' / ' + it.need.mastered + '단계'; }
 // 조건을 채운 특별 아이템은 저절로 받기
 function grantSpecials() { const got = []; A.SHOP.forEach(it => { if (it.need && needMet(it) && !S.items.owned.includes(it.id)) { S.items.owned.push(it.id); got.push(it); } }); if (got.length) save(); return got; }
-function shopNew() { return A.SHOP.some(it => !it.need && !S.items.owned.includes(it.id) && S.bananas >= it.price) || boxReady(); }
-function nextGoal() { return A.SHOP.filter(it => !it.need && !S.items.owned.includes(it.id) && it.price > S.bananas).sort((a, b) => a.price - b.price)[0]; }
+// 2·3번 꾸미기 배경도 가게에서 파는 상품이다 (1번 배경은 무료)
+function bgShopItems() { const out = []; for (let i = 1; i < STK_PAGES.length; i++) out.push({ bg: i, name: STK_PAGES[i].name, title: STK_PAGES[i].title, price: STK_PAGES[i].price }); return out; }
+function shopOwned(it) { return it.bg != null ? bgOwned(it.bg) : S.items.owned.includes(it.id); }
+function shopAll() { return A.SHOP.concat(bgShopItems()); }
+function shopNew() { return shopAll().some(it => !it.need && !shopOwned(it) && S.bananas >= it.price) || boxReady(); }
+function nextGoal() { return shopAll().filter(it => !it.need && !shopOwned(it) && it.price > S.bananas).sort((a, b) => a.price - b.price)[0]; }
 function goalHTML() {
-  const can = A.SHOP.filter(it => !it.need && !S.items.owned.includes(it.id) && S.bananas >= it.price);
+  const can = shopAll().filter(it => !it.need && !shopOwned(it) && S.bananas >= it.price);
   if (can.length) return '<button class="goal" id="goal">🛍️ 지금 살 수 있는 꾸미기가 ' + can.length + '개 있어!</button>';
   const g = nextGoal(); if (!g) return '';
   const pct = Math.round(S.bananas / g.price * 100);
@@ -1423,7 +1451,7 @@ function goalHTML() {
 const BOX_PRICE = 30;
 function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
 function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
-let shopTab = 'all', tryId = '';
+let shopTab = 'all', tryId = '', tryBg = -1;
 // 가게 미리보기: 아직 안 붙인 스티커를 붙일 자리에 살짝 보여 준다 (미리보기는 늘 캐릭터 앞에 보이게)
 function stkPreview(it) {
   if (!it || stkOf(it.id)) return '';
@@ -1431,16 +1459,33 @@ function stkPreview(it) {
   return '<div class="stk prev" data-anchor="' + stkAnchorBySlot(it.id) + '" data-layer="' + stkDefaultLayer(it.id) + '" style="left:' + p[0] + '%;top:' + p[1] + '%;width:' + w + '%;transform:translate(-50%,-50%)">' +
     '<div class="stkmv"><div class="stkrt">' + A.item(it.id) + '</div></div></div>';
 }
+function bgCardHTML(i) {
+  const p = STK_PAGES[i], mine = bgOwned(i), cur = stkPage === i;
+  return '<button class="card item bgcard' + (cur ? ' on' : '') + (tryBg === i ? ' trying' : '') + (mine ? '' : ' lock') + '" data-trybg="' + i + '">' +
+    '<span class="rar bg">배경</span><span class="stkcard bgsw pg' + i + '">' + p.emoji + '</span><b class="jua">' + esc(p.title) + '</b>' +
+    '<span class="price">' + (cur ? '지금 배경 ✓' : mine ? '눌러서 바꾸기' : '🔒 ' + A.banana(16) + ' ' + p.price) + '</span></button>';
+}
 function shop() {
   const got = grantSpecials();
   const own = S.items.owned, placed = stkPlaced();
   let tryIt = tryId ? A.SHOP.find(x => x.id === tryId) : null;
   if (!tryIt) tryId = '';
-  const total = A.SHOP.length, have = A.SHOP.filter(it => own.includes(it.id)).length;
+  if (tryBg >= STK_PAGES.length) tryBg = -1;
+  if (tryIt) tryBg = -1;
+  const tryBgOn = tryBg >= 0;
+  const total = A.SHOP.length + bgShopItems().length, have = A.SHOP.filter(it => own.includes(it.id)).length + bgShopItems().filter(it => bgOwned(it.bg)).length;
   const list = A.SHOP.filter(it => shopTab === 'all' || it.slot === shopTab);
+  const showBg = shopTab === 'all' || shopTab === 'bgpage', showStk = shopTab !== 'bgpage';
   const boxOk = S.lastBox !== today() && boxPool().length > 0;
   let tryBar = '';
-  if (tryIt) {
+  if (tryBgOn) {
+    // 배경 미리보기 카드
+    const i = tryBg, p = STK_PAGES[i], mine = bgOwned(i), cur = stkPage === i;
+    tryBar = '<div class="trybar"><span class="bgsw pg' + i + '">' + p.emoji + '</span><span class="grow"><span class="rar bg">배경</span> <b>' + esc(p.title) + '</b>' +
+      '<span class="muted" style="display:block;font-size:13px">' + (cur ? '지금 쓰고 있는 배경이에요' : mine ? '가지고 있는 배경이에요. 눌러서 바꿔요' : '마음에 들면 사서 바로 바꿔요') + '</span></span>' +
+      (cur ? '<span class="muted">사용 중 ✓</span>' : mine ? '<button class="main" data-bgset="' + i + '">이 배경으로</button>' :
+        '<button class="yel" data-buybg="' + i + '"' + (S.bananas < p.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + p.price + ' 사기</button>') + '</div>';
+  } else if (tryIt) {
     const mine = own.includes(tryIt.id), on = mine && !!placed[tryIt.id], rr = A.rarity(tryIt), rc = rr[0], rn = rr[1];
     tryBar = '<div class="trybar"><span class="grow"><span class="rar ' + rc + '">' + rn + '</span> <b>' + esc(tryIt.name) + '</b>' +
       '<span class="muted" style="display:block;font-size:13px">' + (mine ? (on ? '스티커판에 붙어 있어요' : '스티커함에 있어요. 붙여 볼까?') : '마음에 들면 사서 스티커판에 붙여요') + '</span></span>' +
@@ -1448,28 +1493,44 @@ function shop() {
         tryIt.need ? '<span class="muted">' + esc(tryIt.hint) + ' (' + needProgress(tryIt) + ')</span>' :
           '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
   }
+  // 가게 미리보기 무대: 배경을 고르면 그 배경으로, 스티커를 고르면 지금 배경으로 보여 준다
+  const pvPg = tryBgOn ? tryBg : stkPage;
+  const pvBoard = tryBgOn ? stkBoardHTML('', tryBg) : stkBoardHTML(stkPreview(tryIt));
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
-    '<div class="scene mini"><div class="chars"><span class="pop">' + A.capy({ mood: 'happy' }) + '</span></div><div class="pool"></div>' + stkBoardHTML(stkPreview(tryIt)) + '</div>' +
+    '<div class="scene mini pg' + pvPg + '"><div class="chars"><span class="pop">' + A.capy({ mood: 'happy' }) + '</span></div><div class="pool"></div>' + pvBoard + '</div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
     '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
       (boxOk ? '하루 한 번! 아직 없는 꾸미기 하나가 나와요' : boxPool().length ? '오늘은 열었어요. 내일 또 만나요!' : '상자에 넣을 꾸미기를 다 모았어요!') + '</small></span>' + (boxOk ? '<span>' + A.banana(18) + ' ' + BOX_PRICE + '</span>' : '') + '</button>' +
-    '<div class="tabs">' + [['all', '전체']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
-    '<div class="shop">' + list.map(it => {
+    '<div class="tabs">' + [['all', '전체'], ['bgpage', '배경']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
+    (showBg ? '<div class="shelf"><div class="shelf-h"><b class="jua">🖼️ 꾸미기 배경</b><span class="muted">' + bgOwnedCount() + '/' + STK_PAGES.length + ' 가지고 있어요</span></div><div class="shop bgshop">' + STK_PAGES.map((_, i) => bgCardHTML(i)).join('') + '</div></div>' : '') +
+    (showStk ? '<div class="shop">' + list.map(it => {
       const mine = own.includes(it.id), on = mine && !!placed[it.id], rr = A.rarity(it), rc = rr[0], rn = rr[1], lock = it.need && !mine;
       return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' +
         '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
         '<span class="price">' + (on ? '붙임 ✓' : mine ? '스티커함에 있음' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
-    }).join('') + '</div>';
-  document.getElementById('back').onclick = () => { tryId = ''; go('home'); };
-  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; shop(); });
+    }).join('') + '</div>' : '');
+  document.getElementById('back').onclick = () => { tryId = ''; tryBg = -1; go('home'); };
+  $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; tryId = ''; tryBg = -1; sTap(); shop(); });
   document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
     const it = A.SHOP.find(x => x.id === b.dataset.try);
     // 보고 있던 스티커를 또 누르면 붙이기/떼기
     if (own.includes(it.id) && tryId === it.id) { if (stkOf(it.id)) stkUnstick(it.id); else stkPlace(it.id); sTap(); shop(); return; }
-    tryId = it.id; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
+    tryId = it.id; tryBg = -1; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $app.querySelectorAll('[data-trybg]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.trybg;
+    // 이미 가진 배경은 누르면 바로 그 배경으로 바뀐다
+    if (bgOwned(i)) { if (stkPage !== i) { stkPage = i; S.stkPage = i; save(); } tryBg = i; tryId = ''; sTap(); shop(); return; }
+    tryBg = i; tryId = ''; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $app.querySelectorAll('[data-bgset]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.bgset;
+    if (bgOwned(i) && stkPage !== i) { stkPage = i; S.stkPage = i; save(); }
+    tryBg = i; tryId = ''; sTap(); shop();
   });
   document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(A.SHOP.find(x => x.id === b.dataset.buy)));
+  $app.querySelectorAll('[data-buybg]').forEach(b => b.onclick = () => buyBg(+b.dataset.buybg));
   document.querySelectorAll('[data-stick]').forEach(b => b.onclick = () => { stkPlace(b.dataset.stick); sTap(); shop(); });
   document.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { stkUnstick(b.dataset.off); sTap(); shop(); });
   document.getElementById('box').onclick = openBox;
@@ -1500,6 +1561,31 @@ function celebrate(it, title, fresh) {
   document.getElementById('fbNext').onclick = () => closeFb(fb, shop);
   const sb = document.getElementById('fbStick');
   if (sb) sb.onclick = () => { sTap(); stkPlace(it.id); closeFb(fb, () => { stkEdit = true; go('home'); }); };
+}
+
+// 배경 사기: 산 배경은 바로 지금 배경이 된다
+function buyBg(i) {
+  const p = STK_PAGES[i];
+  if (!p || i === 0 || bgOwned(i) || S.bananas < p.price) return;
+  S.bananas -= p.price;
+  if (!Array.isArray(S.bgOwned)) S.bgOwned = [0];
+  S.bgOwned.push(i);
+  stkPage = i; S.stkPage = i;
+  tryBg = i; tryId = '';
+  save();
+  shop();
+  celebrateBg(i, '새 배경을 샀어!');
+}
+function celebrateBg(i, title) {
+  const oldT = document.getElementById('toast'); if (oldT) oldT.remove();   // 축하 시트 버튼을 가리지 않게
+  sYay(); confetti(22);
+  const p = STK_PAGES[i];
+  const fb = document.createElement('div'); fb.className = 'fb good';
+  fb.innerHTML = '<div class="who"><span class="bgsw pg' + i + '">' + p.emoji + '</span><div><div class="muted">' + esc(title) + '</div><div class="ans">' + esc(p.title) + '</div><span class="rar bg">배경</span></div></div>' +
+    '<div class="row" style="margin-top:12px;gap:8px"><button class="main grow" id="fbBgGo">지금 보러 가기</button><button class="grow" id="fbBgStay">더 구경하기</button></div>';
+  document.body.appendChild(fb);
+  document.getElementById('fbBgGo').onclick = () => { closeFb(fb, () => { tryBg = -1; tryId = ''; go('home'); setTimeout(() => confetti(18), 250); }); };
+  document.getElementById('fbBgStay').onclick = () => { closeFb(fb, () => shop()); };
 }
 
 // ---------- 학습 리포트 (PIN 잠금) ----------
@@ -1554,7 +1640,7 @@ function parent() {
   };
   document.getElementById('wipe').onclick = () => {
     if (!confirm('모든 기록을 지울까요? 되돌릴 수 없어요.')) return;
-    S = fresh(); save(); parentOpen = false; applyBgm(); applySfx(); go('home');
+    S = fresh(); bgMigrate(); save(); parentOpen = false; applyBgm(); applySfx(); go('home');
   };
 }
 function volRowHTML(kind, title, val) {
@@ -1600,7 +1686,7 @@ function settings() {
   document.getElementById('cp').onclick = async () => { try { await navigator.clipboard.writeText(bk.value); document.getElementById('bkMsg').textContent = '복사했어요.'; } catch (e) { bk.select(); document.getElementById('bkMsg').textContent = '글이 선택됐어요. 길게 눌러 복사해 주세요.'; } };
   const bkMsg = t => { document.getElementById('bkMsg').textContent = t; };
   // 기록 글을 검사해서 복원한다. 맞으면 true
-  const restore = txt => { let o; try { o = JSON.parse(txt); } catch (e) { return false; } if (!o || typeof o !== 'object' || o.v !== 1 || (o.app && o.app !== 'carrot')) return false; delete o.app; S = Object.assign(fresh(), o); stkMigrate(); fixVols(false); fixStageDays(); save(); applyBgm(); applySfx(); return true; };
+  const restore = txt => { let o; try { o = JSON.parse(txt); } catch (e) { return false; } if (!o || typeof o !== 'object' || o.v !== 1 || (o.app && o.app !== 'carrot')) return false; delete o.app; S = Object.assign(fresh(), o); if (!Array.isArray(o.bgOwned)) delete S.bgOwned; stkMigrate(); bgMigrate(); fixVols(false); fixStageDays(); save(); applyBgm(); applySfx(); return true; };
   document.getElementById('imp').onclick = () => { if (restore(bk.value)) { bkMsg('불러왔어요.'); setTimeout(settings, 600); } else bkMsg('기록 형식이 아니에요.'); };
   document.getElementById('bkSave').onclick = async () => {
     const name = 'carrot-backup-' + today() + '.json';
@@ -1691,6 +1777,5 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|c
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });
 }
 window.__app = { get S() { return S; }, get session() { return session; }, go, E };
-stkPagesCheck();
 go('home');
 })();

@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=51">
-<link rel="icon" href="icons/icon-192.png?v=51">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=51">
+<link rel="manifest" href="manifest.webmanifest?v=52">
+<link rel="icon" href="icons/icon-192.png?v=52">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=52">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -277,6 +277,28 @@ button:active{transform:translateY(2px) scale(.95)}
 .dot{display:inline-block;background:var(--red);color:#fff;font-size:12px;border-radius:99px;padding:0 6px;vertical-align:middle;animation:bump 1.4s ease-in-out infinite}
 .goal{display:grid;gap:6px;width:100%;font-size:16px;background:#fff8e1;text-align:left}
 .goal .meter{display:block}
+/* 꾸미기 배경: 가게 배경 카드·홈 배경 고르기·축하 시트 */
+.bgsw{display:flex;align-items:flex-end;justify-content:center;border-radius:12px;line-height:1;overflow:hidden;position:relative}
+.bgsw.pg0{background:linear-gradient(var(--bg) 0 46%,var(--water2) 46%)}
+.bgsw.pg1{background:linear-gradient(#e3f7d4 0 46%,#b9e58f 46%)}
+.bgsw.pg2{background:linear-gradient(#121a3f 0 46%,#243059 46%)}
+.stkcard.bgsw{height:64px;width:100%;font-size:26px;padding-bottom:6px}
+.card.item.lock .bgsw{filter:grayscale(.5) opacity(.8)}
+.rar.bg{background:#6c8f4a}
+.trybar .bgsw{width:60px;height:48px;font-size:22px;flex:none;padding-bottom:5px}
+.fb .who .bgsw{width:86px;height:66px;font-size:30px;flex:none;padding-bottom:6px}
+.shelf{padding:0 16px 14px}
+.shelf-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 2px 8px;font-size:16px}
+.shop.bgshop{padding:0;gap:10px}
+.bgpick{max-height:86vh;overflow:auto}
+.bgopts{display:grid;gap:8px}
+.bgopt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);box-shadow:0 2px 0 var(--line);border-radius:16px;padding:8px 10px;min-height:0;font-size:17px}
+.bgopt .bgsw{width:74px;height:58px;font-size:26px;flex:none;padding-bottom:5px}
+.bgopt b{font-size:18px}
+.bgopt small{display:block;font-size:13px;color:var(--soft);line-height:1.3;margin-top:2px}
+.bgopt.on{box-shadow:0 0 0 3px var(--water),0 2px 0 var(--line)}
+.bgopt.lock .bgsw{filter:grayscale(.4) opacity(.85)}
+.pgdown{font-size:11px;opacity:.6;margin-left:3px}
 @media (max-width:360px){.shop{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* ---------- 스티커 꾸미기 ---------- */
 /* 스티커는 캐릭터(z-index 100) 뒤(back: 1~99)·앞(front: 101~199) 두 층에 그린다.
@@ -367,9 +389,9 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=51"></script>
-<script src="art.js?v=51"></script>
-<script src="app.js?v=51"></script>
+<script src="engine.js?v=52"></script>
+<script src="art.js?v=52"></script>
+<script src="app.js?v=52"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';
