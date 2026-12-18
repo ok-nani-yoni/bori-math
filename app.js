@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.9';
+const APP_VER = 'v2.10';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -1237,11 +1237,14 @@ function yardStep(a, now, dt) {
     // 잠깐 쉬었다가 다음 자리로
     a.rest = now + 900 + Math.random() * 1600;
     if (Math.random() < .45) a.dir = -a.dir;
-    // 제자리에서 꼼지락거리지 않게, 지금 자리에서 꽤 떨어진 곳을 고른다
-    for (let i = 0; i < 10; i++) {
+    // 제자리에서 꼼지락거리지 않게, 지금 자리에서 꽤 떨어진 곳을 고른다 (친구와 겹치지도 않게)
+    const other = yard.actors.filter(x => x !== a)[0];
+    for (let i = 0; i < 12; i++) {
       a.tx = 16 + Math.random() * 68;
       a.ty = YARD_TOP + 2 + Math.random() * (YARD_BOT - YARD_TOP - 3);
-      if (Math.hypot(a.tx - a.x, a.ty - a.y) > 20) break;
+      if (Math.hypot(a.tx - a.x, a.ty - a.y) < 20) continue;
+      if (other && Math.hypot(a.tx - other.x, a.ty - other.y) < 20) continue;
+      break;
     }
     yardPose(a, 'rest', false);
     return;
