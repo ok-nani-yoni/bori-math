@@ -812,15 +812,29 @@ function stkMigrate() {
   S.items.equip = {}; S.items.stk = 2; save();
 }
 // 가진 스티커 하나를 스티커판에 붙인다 (이미 붙어 있으면 그대로 둔다)
+// 새 스티커를 처음 붙일 자리: 지금 그려진 캐릭터의 부위에 맞춘다 (마당 크기가 바뀌어도 제자리)
+function yardDefaultPos(slot) {
+  if (slot === 'bg') return null;
+  const sc = document.querySelector('.scene'); if (!sc) return null;
+  const ch = sc.querySelector('.chars ' + (slot === 'axo' ? '.axo' : '.capy'));
+  if (!ch) return null;
+  const b = sc.getBoundingClientRect(), r = ch.getBoundingClientRect();
+  if (!b.width || !b.height || !r.width || !r.height) return null;
+  const fr = { head: .06, face: .34, neck: .52, back: .44, hand: .6, axo: .32 }[slot];
+  const cx = (r.left - b.left + r.width / 2) / b.width * 100;
+  const cy = (r.top - b.top) / b.height * 100 + r.height / b.height * 100 * (fr == null ? .4 : fr);
+  return [cx, cy];
+}
 function stkPlace(id) {
   const it = A.SHOP.find(x => x.id === id);
   if (!it || S.items.owned.indexOf(id) < 0) return;
   if (!stkOf(id)) {
-    const p = (A.STK_POS && A.STK_POS[it.slot]) || [50, 50];
+    const p = yardDefaultPos(it.slot) || (A.STK_POS && A.STK_POS[it.slot]) || [50, 50];
     let h = 0; for (const c of id) h += c.charCodeAt(0);
     const k = { id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0, page: stkPage };
     k.anchor = stkAnchorFor(id, k.x, k.y);
     stkList().push(k);
+    yardAdopt(k);      // 편집 모드에서 크게 본 자리라면 마당 크기 기준으로
   }
   stkSel = id; save();
 }
@@ -1129,7 +1143,7 @@ function stkBindPanel() {
 // 보리·콩이는 .capy, 몽글이·깡총이는 .axo. 화면 안쪽(위, dy < 0)으로 걸으면 뒷모습(*-back.png)으로 바뀐다.
 // 꾸미기(편집) 모드에서는 캐릭터가 큼직해져 스티커를 붙이기 쉽고, 끄면 원래 크기로 돌아와 함께 걷는다.
 const YARD_TOP = 63, YARD_BOT = 97;                        // 발끝이 오갈 수 있는 위·아래(%)
-const YARD_EDIT = { main: { x: 33, y: 99, z: 2.5 }, sub: { x: 80, y: 99, z: 1.85 } };  // 편집 모드 자리·확대 배율
+const YARD_EDIT = { main: { x: 33, y: 96, z: 2.5 }, sub: { x: 80, y: 96, z: 1.85 } };  // 편집 모드 자리·확대 배율
 const YARD_K = .55;                                        // 예전 큰 캐릭터 자리에 붙여 둔 스티커를 한 번 옮길 때 쓰는 비율
 const yardQuiet = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const yard = { on: false, raf: 0, last: 0, ready: false, edit: false, actors: [], sk: {}, scene: null, field: null };
