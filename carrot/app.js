@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.5';
+const APP_VER = 'v2.6';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -1314,12 +1314,16 @@ function yardFollow() {
   yard.actors.forEach(a => {
     const L = yard.sk[a.key]; if (!L || !L.length) return;
     const ft = yardFeet(a), z = yardDepth(a.y) * a.zoom / (a.s0 || 1);
-    const tf = 'translate(-50%,-50%) scale(' + z.toFixed(3) + ')';
+    // 캐릭터와 똑같은 좌표계: 발끝 기준으로 같이 옮겨지고, 방향이 바뀌면 스티커 그림도 같이 뒤집힌다
+    const tf = 'translate(-50%,-50%) scale(' + (a.dir < 0 ? -z : z).toFixed(3) + ',' + z.toFixed(3) + ')';
+    // 뒷모습을 보여 줄 때는 앞면에 붙인 스티커가 떠 보이지 않게 감춘다
+    const vis = a.back ? 'hidden' : '';
     for (let i = 0; i < L.length; i++) {
       const it = L[i];
       it.el.style.left = ((ft.x + a.dir * it.dx * z) / sw * 100).toFixed(2) + '%';
       it.el.style.top = ((ft.y + it.dy * z) / sh * 100).toFixed(2) + '%';
       if (it.el.__tf !== tf) { it.el.style.transform = tf; it.el.__tf = tf; }
+      if (it.el.style.visibility !== vis) it.el.style.visibility = vis;
     }
   });
 }
