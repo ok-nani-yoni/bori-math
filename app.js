@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.20';
+const APP_VER = 'v2.20.1';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -15,8 +15,8 @@ const STK_PAGES = [
   { name: '🌸 피크닉', title: '피크닉', emoji: '🌸', price: 15 },
   { name: '✨ 별빛 캠핑', title: '별빛 캠핑', emoji: '✨', price: 25 },
   { name: '🏴‍☠️ 해적선', title: '해적선', emoji: '🏴‍☠️', price: 30 },
-  { name: '🏰 마법의 성', title: '마법의 성', emoji: '🏰', price: 35 },
-  { name: '🎡 놀이공원', title: '놀이공원', emoji: '🎡', price: 40 }
+  { name: '🏰 마법의 성', title: '마법의 성', emoji: '🏰', price: 35, isNew: true },
+  { name: '🎡 놀이공원', title: '놀이공원', emoji: '🎡', price: 40, isNew: true }
 ];
 // 고른 꾸미기 배경의 SVG 풍경(bgart.js)을 무대 맨 뒤에 깔아 둔다
 function bgArtHTML(pg) { const a = window.BGArt; return '<div class="scenebg" aria-hidden="true">' + ((a && a[pg]) || '') + '</div>'; }
@@ -2125,23 +2125,27 @@ function shopTryBarInner(tryIt) {
   }
   return '';
 }
+// 새 아이템·새 배경(isNew)은 아직 안 샀을 때만 카드 모서리에 NEW 배지를 붙인다
+function newBadgeHTML(isNew, mine, label) {
+  return isNew && !mine ? '<span class="newbadge" aria-label="' + label + '">NEW</span>' : '';
+}
 function stkCardInner(it, placed) {
   const mine = S.items.owned.includes(it.id), on = mine && !!placed[it.id], rr = A.rarity(it), rc = rr[0], rn = rr[1], lock = it.need && !mine;
-  return '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
+  return newBadgeHTML(it.isNew, mine, '새 아이템') + '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
     '<span class="price">' + (on ? '붙임 ✓' : mine ? '스티커함에 있음' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span>';
 }
 function stkCardHTML(it, placed) {
   const rc = A.rarity(it)[0], mine = S.items.owned.includes(it.id), on = mine && !!placed[it.id], lock = it.need && !mine;
-  return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' + stkCardInner(it, placed) + '</button>';
+  return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + (it.isNew && !mine ? ' hasnew' : '') + '" data-try="' + it.id + '">' + stkCardInner(it, placed) + '</button>';
 }
 function bgCardInner(i) {
   const p = STK_PAGES[i], mine = bgOwned(i), cur = stkPage === i;
-  return '<span class="rar bg">배경</span><span class="stkcard bgsw pg' + i + '">' + p.emoji + '</span><b class="jua">' + esc(p.title) + '</b>' +
+  return newBadgeHTML(p.isNew, mine, '새 배경') + '<span class="rar bg">배경</span><span class="stkcard bgsw pg' + i + '">' + p.emoji + '</span><b class="jua">' + esc(p.title) + '</b>' +
     '<span class="price">' + (cur ? '지금 배경 ✓' : mine ? '눌러서 바꾸기' : '🔒 ' + A.banana(16) + ' ' + p.price) + '</span>';
 }
 function bgCardHTML(i) {
-  const cur = stkPage === i, mine = bgOwned(i);
-  return '<button class="card item bgcard' + (cur ? ' on' : '') + (tryBg === i ? ' trying' : '') + (mine ? '' : ' lock') + '" data-trybg="' + i + '">' + bgCardInner(i) + '</button>';
+  const cur = stkPage === i, mine = bgOwned(i), p = STK_PAGES[i];
+  return '<button class="card item bgcard' + (cur ? ' on' : '') + (tryBg === i ? ' trying' : '') + (mine ? '' : ' lock') + (p.isNew && !mine ? ' hasnew' : '') + '" data-trybg="' + i + '">' + bgCardInner(i) + '</button>';
 }
 function shopListHTML() {
   const placed = stkPlaced();
@@ -2173,7 +2177,8 @@ function shopBindTryBar() {
 function shopPatchCard(id) {
   const it = A.SHOP.find(x => x.id === id); if (!it) return;
   const placed = stkPlaced(), on = S.items.owned.includes(id) && !!placed[id];
-  $app.querySelectorAll('[data-try]').forEach(b => { if (b.dataset.try !== id) return; b.classList.toggle('on', on); b.innerHTML = stkCardInner(it, placed); });
+  const mine = S.items.owned.includes(id);
+  $app.querySelectorAll('[data-try]').forEach(b => { if (b.dataset.try !== id) return; b.classList.toggle('on', on); b.classList.toggle('hasnew', !!it.isNew && !mine); b.innerHTML = stkCardInner(it, placed); });
 }
 // 고르는 중인 스티커·배경·카드 강조만 부분 갱신한다 (무대·목록·스크롤 위치는 그대로)
 function shopSyncTry() {
@@ -2202,9 +2207,11 @@ function shopSyncTry() {
     b.classList.toggle('trying', tryBg === i);
     b.classList.toggle('on', cur);
     b.classList.toggle('lock', !mine);
+    b.classList.toggle('hasnew', !!STK_PAGES[i].isNew && !mine);
     const sig = cur + '/' + mine;
     if (b.__sig !== sig) { b.innerHTML = bgCardInner(i); b.__sig = sig; }
   });
+  shopFitScroll();
 }
 function shopPickTry(id) {
   const it = A.SHOP.find(x => x.id === id); if (!it) return;
@@ -2232,7 +2239,20 @@ function shopGoTab(tab) {
   $app.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === shopTab));
   shopBindList();
   shopSyncTry();
+  shopFitScroll();
 }
+// 하단 독에 가리지 않게: 목록을 맨 끝까지 스크롤했을 때 마지막 줄이 독 위로 올라오도록 아래 여백을 맞춘다
+// (기본 여백 132px + 안전 영역, 미리보기 바가 떠서 목록이 화면 아래로 내려가면 그만큼 더 준다)
+const SHOP_PAD_MIN = 132;
+function shopFitScroll() {
+  const sb = document.getElementById('shopScroll'); if (!sb) return;
+  const dock = document.querySelector('.dock');
+  const dockTop = dock && !dock.hidden ? dock.getBoundingClientRect().top : window.innerHeight;
+  const docBottom = sb.getBoundingClientRect().bottom + window.scrollY;
+  const need = Math.ceil(docBottom - dockTop) + 24; // 목록 아래 8px 여백 + 독과 16px 틈
+  sb.style.paddingBottom = 'calc(' + Math.max(SHOP_PAD_MIN, need) + 'px + env(safe-area-inset-bottom))';
+}
+addEventListener('resize', () => { if (document.getElementById('shopScroll')) shopFitScroll(); });
 function shop() {
   dockSet('shop');
   { const sb = document.getElementById('shopScroll'); shopScrollKeep = sb ? { tab: shopTab, y: sb.scrollTop } : { tab: '', y: 0 }; }
@@ -2265,6 +2285,7 @@ function shop() {
   $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => shopGoTab(b.dataset.tab));
   shopBindList(); shopBindTryBar();
   document.getElementById('box').onclick = openBox;
+  shopFitScroll();
   if (got.length) setTimeout(() => celebrate(got[0], '특별 선물을 받았어!'), 300);
 }
 function buy(it) {
