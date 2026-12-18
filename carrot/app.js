@@ -1150,7 +1150,8 @@ function yardStart() {
       dir: key === 'main' ? 1 : -1, speed: sp, rest: 0, poke: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1 };
     a.s0 = yardDepth(a.homeY);
     el.classList.remove('walk', 'rest', 'poke');
-    el.addEventListener('click', () => yardPoke(a));
+    // 걷는 중에도 손가락이 닿는 순간 바로 반응하게 (click은 움직이는 대상에서 놓칠 수 있다)
+    el.addEventListener('pointerdown', e => { if (e.button && e.button > 0) return; yardPoke(a); });
     return a;
   };
   yard.actors = [
