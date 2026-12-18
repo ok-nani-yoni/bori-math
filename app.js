@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.10';
+const APP_VER = 'v2.11';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -1305,10 +1305,10 @@ function yardCalib() {
   const list = stkPageList();
   yard.skBg = list.filter(k => (k.anchor || stkAnchorBySlot(k.id)) === 'bg').map(k => stkEl(k.id)).filter(Boolean);
   yard.actors.forEach(a => {
-    const hf = yardHomeFeet(a), s0 = a.s0 || 1;
+    const hf = yardHomeFeet(a);
     yard.sk[a.key] = list.filter(k => (k.anchor || stkAnchorBySlot(k.id)) === a.key).map(k => {
       const el = stkEl(k.id);
-      return el ? { el: el, k: k, dx: (k.x / 100 * sw - hf.x) / s0, dy: (k.y / 100 * sh - hf.y) / s0 } : null;
+      return el ? { el: el, k: k, dx: k.x / 100 * sw - hf.x, dy: k.y / 100 * sh - hf.y } : null;
     }).filter(Boolean);
   });
 }
