@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=59">
-<link rel="icon" href="icons/icon-192.png?v=59">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=59">
+<link rel="manifest" href="manifest.webmanifest?v=60">
+<link rel="icon" href="icons/icon-192.png?v=60">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=60">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -335,6 +335,12 @@ button:active{transform:translateY(2px) scale(.95)}
 /* 꾸미기 중에는 위쪽 정보 막대가 스티커 끌기를 가리지 않게 (설정 버튼만 누를 수 있게) */
 .scene.editing .stats{pointer-events:none}
 .scene.editing .stats .topbtns{pointer-events:auto}
+/* v2.17: 편집 무대 — 캐릭터 탭은 깔끔한 연한 단색(스튜디오)에 큰 캐릭터 한 마리만, 배경 탭은 풍경과 배경 스티커만 가로 꽉 차게 */
+.scene.editing .stats,.scene.editing .bubble{display:none}
+.scene.editing .pool{display:none}
+.scene.editing .chars.yard{height:var(--edy,min(84vw,340px))}
+.scene.editing.edit-char{background:#f5efe3}
+.scene.editing.edit-char .scenebg{display:none}
 .stkpanel{padding:14px 16px calc(24px + env(safe-area-inset-bottom));display:grid;gap:10px}
 .stksel{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 var(--line)}
 .stksel .nm{font-size:16px;min-width:5em}
@@ -483,10 +489,10 @@ body.hasdock .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=59"></script>
-<script src="art.js?v=59"></script>
-<script src="bgart.js?v=59"></script>
-<script src="app.js?v=59"></script>
+<script src="engine.js?v=60"></script>
+<script src="art.js?v=60"></script>
+<script src="bgart.js?v=60"></script>
+<script src="app.js?v=60"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';
