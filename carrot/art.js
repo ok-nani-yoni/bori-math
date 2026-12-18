@@ -134,8 +134,10 @@
     const happy = opts.mood === 'happy';
     const img = 'assets/kongi-' + (happy ? 'happy' : 'idle') + '.png';
     return '<svg viewBox="' + (opts.view || '0 -20 200 180') + '" role="img" aria-label="아기돼지 콩이" class="capy">' +
-      '<ellipse cx="100" cy="152" rx="56" ry="7" fill="#0002"/>' + behind +
-      '<image href="' + img + '" xlink:href="' + img + '" x="' + KONGI_X + '" y="' + KONGI_Y + '" width="' + KONGI_W + '" height="' + KONGI_H + '" preserveAspectRatio="none"/>' +
+      '<ellipse class="svgsh" cx="100" cy="152" rx="56" ry="7" fill="#0002"/>' + behind +
+      '<image class="fr" href="' + img + '" xlink:href="' + img + '" x="' + KONGI_X + '" y="' + KONGI_Y + '" width="' + KONGI_W + '" height="' + KONGI_H + '" preserveAspectRatio="none"/>' +
+      '<image class="hp" href="assets/kongi-happy.png" xlink:href="assets/kongi-happy.png" x="' + KONGI_X + '" y="' + KONGI_Y + '" width="' + KONGI_W + '" height="' + KONGI_H + '" preserveAspectRatio="none"/>' +
+      '<image class="bk" href="assets/kongi-back.png" xlink:href="assets/kongi-back.png" x="' + KONGI_X + '" y="' + KONGI_Y + '" width="' + KONGI_W + '" height="' + KONGI_H + '" preserveAspectRatio="none"/>' +
       onBack + g('neck') + g('face') + g('head') + g('hand') + '</svg>';
   }
   // 깡총이: PNG 몸 (당근을 들고 손 흔드는 모습)
@@ -143,7 +145,8 @@
   function axo(opts) {
     opts = opts || {};
     return '<svg viewBox="0 -8 130 118" role="img" aria-label="토끼 깡총이" class="axo">' +
-      '<image href="assets/kkangchong.png" xlink:href="assets/kkangchong.png" x="' + AXO_X + '" y="' + AXO_Y + '" width="' + AXO_W + '" height="' + AXO_H + '" preserveAspectRatio="none"/>' +
+      '<image class="fr" href="assets/kkangchong.png" xlink:href="assets/kkangchong.png" x="' + AXO_X + '" y="' + AXO_Y + '" width="' + AXO_W + '" height="' + AXO_H + '" preserveAspectRatio="none"/>' +
+      '<image class="bk" href="assets/kkangchong-back.png" xlink:href="assets/kkangchong-back.png" x="' + AXO_X + '" y="' + AXO_Y + '" width="' + AXO_W + '" height="' + AXO_H + '" preserveAspectRatio="none"/>' +
       (opts.cheer ? '<g class="spark">' + star(111, 30, 5, '#ffd23f') + star(120, 46, 3, '#ff9fba') + star(18, 40, 3.5, '#ffd23f') + '</g>' : '') +
       '</svg>';
   }

@@ -116,7 +116,7 @@
   const STK_W = { head: 24, face: 24, neck: 22, back: 26, hand: 18, bg: 28, axo: 18 };
 
   // ---------- 새 그림(PNG) ----------
-  const IMG = { bori: 'assets/bori-idle.png', boriHappy: 'assets/bori-happy.png', mongle: 'assets/mongle.png', banana: 'assets/banana.png' };
+  const IMG = { bori: 'assets/bori-idle.png', boriHappy: 'assets/bori-happy.png', boriBack: 'assets/bori-back.png', mongle: 'assets/mongle.png', mongleBack: 'assets/mongle-back.png', banana: 'assets/banana.png' };
   // 보리 그림은 200x284(좌표)이고, 모자·천사링이 머리 위로 올라갈 자리를 위쪽에 비워 둔다
   const CAPY_VB = '0 -56 200 340';
   // 머리·손 소품은 예전 좌표(200x160)로 그려져 있어 새 그림 좌표에 맞게 옮겨 준다
@@ -137,8 +137,10 @@
     };
     const happy = opts.mood === 'happy';
     return '<svg viewBox="' + (opts.view || CAPY_VB) + '" role="img" aria-label="카피바라 보리" class="capy">' +
-      '<ellipse cx="100" cy="281" rx="64" ry="7" fill="#0002"/>' +
-      '<image href="' + (happy ? IMG.boriHappy : IMG.bori) + '" x="0" y="0" width="200" height="284"/>' +
+      '<ellipse class="svgsh" cx="100" cy="281" rx="64" ry="7" fill="#0002"/>' +
+      '<image class="fr" href="' + (happy ? IMG.boriHappy : IMG.bori) + '" x="0" y="0" width="200" height="284"/>' +
+      '<image class="hp" href="' + IMG.boriHappy + '" x="0" y="0" width="200" height="284"/>' +
+      '<image class="bk" href="' + IMG.boriBack + '" x="0" y="0" width="200" height="284"/>' +
       g('back') + g('neck') + g('face') + g('head') + g('hand') + '</svg>';
   }
   function axo(opts) {
@@ -147,8 +149,9 @@
     if (typeof wear === 'string') wear = wear ? { axo: wear } : {};
     const wearSvg = wear.axo && AXO_W[wear.axo] ? '<g class="w-axo">' + AXO_W[wear.axo] + '</g>' : '';
     return '<svg viewBox="0 0 130 125" role="img" aria-label="우파루파 몽글이" class="axo">' +
-      '<ellipse cx="64" cy="122" rx="30" ry="4" fill="#0002"/>' +
-      '<image href="' + IMG.mongle + '" x="0" y="0" width="130" height="125"/>' +
+      '<ellipse class="svgsh" cx="64" cy="122" rx="30" ry="4" fill="#0002"/>' +
+      '<image class="fr" href="' + IMG.mongle + '" x="0" y="0" width="130" height="125"/>' +
+      '<image class="bk" href="' + IMG.mongleBack + '" x="0" y="0" width="130" height="125"/>' +
       wearSvg + '</svg>';
   }
   function banana(size) {
