@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.21.0';
+const APP_VER = 'v2.21.1';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -1456,7 +1456,7 @@ function yardBarHTML() {
 const YARD_TOP = 83, YARD_BOT = 96;                        // 발끝이 오갈 수 있는 위·아래(%) — 풍경 배경의 땅(당근밭·딸기 잔디·구름 바닥) 위만
 const YARD_EDIT = { main: { x: 33, y: 96, z: 2.5 }, sub: { x: 80, y: 96, z: 1.85 } };  // 편집 모드 자리·확대 배율
 const YARD_K = .55;                                        // 예전 큰 캐릭터 자리에 붙여 둔 스티커를 한 번 옮길 때 쓰는 비율
-const AVOID_RX = 26, AVOID_RY = 8;                         // 산책할 때 두 캐릭터가 서로 비켜 가는 타원 반경(마당 가로·세로 %)
+const AVOID_RX = 20, AVOID_RY = 6.4, AVOID_LOOK = 1.28;     // 산책할 때 두 캐릭터가 서로 비켜 가는 안전 타원 반경·미리 살피는 배율(마당 가로·세로 %)
 const STK_DEF_FR = { head: .06, face: .34, neck: .52, back: .44, hand: .6, axo: .32 };  // 새 스티커를 처음 붙일 자리(캐릭터 상자 기준 높이 비율)
 const YARD_POKE_LINES = ['반가워요! ✨', '헤헤 좋아요!', '기분 최고예요~', '톡톡 고마워요!'];
 const YARD_GRAB_LINES = ['간지러워요!', '어어 어디 가요!', '놓아줘요~', '히히 간질간질!'];
@@ -1499,7 +1499,7 @@ function yardStart() {
       homeX: yard.edit && pick && !bgOnly ? 50 : hx, homeY: yard.edit && pick && !bgOnly ? ed.y : hy,
       x: 0, y: 0, tx: 0, ty: 0, dir: key === 'main' ? 1 : -1, speed: sp,
       rest: 0, dance: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1,
-      grabbed: false, grabbedOn: false, sayTm: 0, grabFxTm: 0, grabLineTm: 0, yieldCooldown: 0, avoidingUntil: 0 };
+      grabbed: false, grabbedOn: false, sayTm: 0, grabFxTm: 0, grabLineTm: 0, vx: 0, vy: 0, avoidSide: 0, avoidSideUntil: 0 };
     a.x = a.tx = a.homeX; a.y = a.ty = a.homeY;
     a.s0 = yardDepth(a.fy);
     if (yard.edit && pick && !bgOnly) a.zoom = yardEditZoomFor(a);
@@ -1534,7 +1534,7 @@ function yardEditApply() {
     a.hidden = bgOnly || !pick;
     a.el.style.display = a.hidden ? 'none' : '';
     a.homeX = pick ? 50 : a.fx; a.homeY = pick ? ed.y : a.fy;
-    a.x = a.tx = a.homeX; a.y = a.ty = a.homeY; a.dir = 1;
+    a.x = a.tx = a.homeX; a.y = a.ty = a.homeY; a.dir = 1; a.vx = a.vy = 0; a.avoidSide = 0; a.avoidSideUntil = 0;
     a.zoom = pick ? yardEditZoomFor(a) : 1;   // v2.17.1: 무대 높이와 가로 폭(70%)에 맞춰 캐릭터 크기를 정한다
     yardPose(a, 'rest', pick && yardEditSide === 'back');
   });
@@ -1594,32 +1594,72 @@ function yardStep(a, now, dt) {
     const dx = a.homeX - a.x, dy = a.homeY - a.y;
     if (Math.abs(dx) + Math.abs(dy) > .3) { a.x += dx * Math.min(1, dt * 6); a.y += dy * Math.min(1, dt * 6); }
     else { a.x = a.homeX; a.y = a.homeY; }
+    a.vx = a.vy = 0; a.avoidSide = 0; a.avoidSideUntil = 0;
     yardPose(a, 'rest', yardEditChar === a.key && yardEditSide === 'back');
     return;
   }
-  if (now < a.dance) { yardPose(a, 'dance', false); return; }
-  if (now < a.rest) { yardPose(a, 'rest', false); return; }
-  const dx = a.tx - a.x, rawDy = a.ty - a.y, dist = Math.hypot(dx, rawDy * 1.5);
+  if (now < a.dance) { a.vx *= .5; a.vy *= .5; yardPose(a, 'dance', false); return; }
+  if (now < a.rest) { a.vx *= .5; a.vy *= .5; yardPose(a, 'rest', false); return; }
+  const other = yardOther(a), minY = YARD_TOP + 2, maxY = YARD_BOT - 1;
+  let dx = a.tx - a.x, rawDy = a.ty - a.y, dist = Math.hypot(dx, rawDy * 1.5);
   if (dist < 1.2) {
     // 잠깐 쉬었다가 다음 자리로
     a.rest = now + 900 + Math.random() * 1600;
     if (Math.random() < .45) a.dir = -a.dir;
-    // 제자리에서 꼼지락거리지 않게, 지금 자리에서 꽤 떨어진 곳을 고른다 (친구와 겹치지도 않게)
-    const other = yard.actors.filter(x => x !== a)[0];
-    for (let i = 0; i < 12; i++) {
-      a.tx = 16 + Math.random() * 68;
-      a.ty = YARD_TOP + 2 + Math.random() * (YARD_BOT - YARD_TOP - 3);
-      if (Math.hypot(a.tx - a.x, a.ty - a.y) < 20) continue;
-      if (other && Math.hypot(a.tx - other.x, a.ty - other.y) < 20) continue;
-      break;
-    }
+    a.vx = 0; a.vy = 0; a.avoidSide = 0; a.avoidSideUntil = 0;
+    yardPickTarget(a, other, now);
     yardPose(a, 'rest', false);
     return;
   }
-  const step = a.speed * dt;
-  a.x += dx / dist * step; a.y += rawDy / dist * step;
-  if (Math.abs(dx) > .4) a.dir = dx >= 0 ? 1 : -1;
-  yardPose(a, 'walk', rawDy < -.15);
+  let gx = dx / dist, gy = rawDy / dist, sx = gx, sy = gy;
+  if (other && !other.hidden && !other.grabbed) {
+    // v2.21.1: 부딪히기 전에 미리(AVOID_LOOK) 살펴 접근 각도·벽 여유를 따져 부드럽게 휘어 돈다
+    const nx = (other.x - a.x) / AVOID_RX, ny = (other.y - a.y) / AVOID_RY, d = Math.hypot(nx, ny);
+    const otherStill = yardStill(other, now);
+    if (d < AVOID_LOOK && d > 1e-4) {
+      const ux = nx / d, uy = ny / d;
+      const gex = gx / AVOID_RX, gey = gy / AVOID_RY, geLen = Math.hypot(gex, gey) || 1;
+      const closing = (gex * ux + gey * uy) / geLen;
+      if (closing > .06 || d < 1.12) {
+        if (yardEllDist(a.tx, a.ty, other.x, other.y) < .92) {
+          yardPickTarget(a, other, now);
+          dx = a.tx - a.x; rawDy = a.ty - a.y; dist = Math.hypot(dx, rawDy * 1.5) || 1;
+          gx = dx / dist; gy = rawDy / dist;
+        }
+        let side = a.avoidSide;
+        if (!side || now > a.avoidSideUntil) {
+          const score = s => {
+            const tx = -uy * s, ty = ux * s;
+            const px = a.x + tx * AVOID_RX * .55, py = a.y + ty * AVOID_RY * .55;
+            const wallPad = Math.min(px - 16, 84 - px, (py - minY) * 3.5, (maxY - py) * 3.5);
+            const align = (tx * AVOID_RX * gx + ty * AVOID_RY * gy) / (Math.hypot(tx * AVOID_RX, ty * AVOID_RY) || 1);
+            return wallPad * .6 + align * 8;
+          };
+          side = score(1) >= score(-1) ? 1 : -1;
+          a.avoidSide = side; a.avoidSideUntil = now + 750;
+        }
+        const tx = -uy * side * AVOID_RX, ty = ux * side * AVOID_RY, tLen = Math.hypot(tx, ty) || 1;
+        const tanX = tx / tLen, tanY = ty / tLen;
+        const prox = clampN((AVOID_LOOK - d) / (AVOID_LOOK - 1.0), 0, 1);
+        const w = clampN(prox * (otherStill ? 1.05 : .88), 0, 1);
+        const radW = d < 1.08 ? clampN((1.08 - d) / .18, 0, 1) * .65 : 0;
+        const outX = -ux * AVOID_RX, outY = -uy * AVOID_RY, outLen = Math.hypot(outX, outY) || 1;
+        sx = gx * (1 - w * .85) + tanX * (w * .85) + (outX / outLen) * radW;
+        sy = gy * (1 - w * .85) + tanY * (w * .85) + (outY / outLen) * radW;
+        const sLen = Math.hypot(sx, sy) || 1; sx /= sLen; sy /= sLen;
+      }
+    } else if (now > a.avoidSideUntil) a.avoidSide = 0;
+  }
+  const blend = Math.min(1, dt * 8.5);
+  const dvx = sx * a.speed, dvy = sy * a.speed;
+  a.vx = a.vx ? a.vx + (dvx - a.vx) * blend : dvx;
+  a.vy = a.vy ? a.vy + (dvy - a.vy) * blend : dvy;
+  let nxP = a.x + a.vx * dt, nyP = a.y + a.vy * dt;
+  if (nxP < 16 || nxP > 84) { a.vx = -a.vx * .35; nxP = clampN(nxP, 16, 84); }
+  if (nyP < minY || nyP > maxY) { a.vy = -a.vy * .35; nyP = clampN(nyP, minY, maxY); }
+  a.x = nxP; a.y = nyP; yardClampPos(a);
+  if (Math.abs(a.vx) > .45) a.dir = a.vx >= 0 ? 1 : -1;
+  yardPose(a, 'walk', a.vy < -.18);
 }
 function yardTick(now) {
   if (!yard.on) { yard.raf = 0; return; }
@@ -1631,32 +1671,76 @@ function yardTick(now) {
     // 산책하는 두 캐릭터가 서로 겹치지 않게 부드럽게 비켜 가게 한다
     if (!yard.edit && yard.actors.length > 1) {
       const m = yard.actors[0], s = yard.actors[1];
-      if (yardAvoidPair(m, s, now, dt)) { yardPose(m, m.mode || 'rest', m.back); yardPose(s, s.mode || 'rest', s.back); }
+      yardAvoidPair(m, s, now, dt);
     }
     yardFollow();
   } catch (e) { yard.on = false; yard.raf = 0; return; }   // 문제가 생기면 걷지 않고 제자리에 둔다
   yard.raf = requestAnimationFrame(yardTick);
 }
-// ---------- 캐릭터끼리 부드럽게 비켜 가기 (타원 충돌 회피) ----------
+// ---------- 캐릭터끼리 부드럽게 비켜 가기 (v2.21.1 사전 회피 스티어링 + 타원 분리) ----------
 function yardClampPos(a) { a.x = clampN(a.x, 16, 84); a.y = clampN(a.y, YARD_TOP + 2, YARD_BOT - 1); }
+function yardOther(a) { const L = yard.actors; if (L.length < 2) return null; return L[0] === a ? L[1] : L[0]; }
+function yardStill(a, now) { return !!a && (now < a.dance || now < a.rest || a.mode === 'rest' || a.mode === 'dance' || !!a.grabbed); }
+function yardEllDist(ax, ay, bx, by) { return Math.hypot((ax - bx) / AVOID_RX, (ay - by) / AVOID_RY); }
+function yardSegEllDist(x1, y1, x2, y2, px, py) {
+  const sx1 = x1 / AVOID_RX, sy1 = y1 / AVOID_RY, sx2 = x2 / AVOID_RX, sy2 = y2 / AVOID_RY;
+  const spx = px / AVOID_RX, spy = py / AVOID_RY;
+  const dx = sx2 - sx1, dy = sy2 - sy1, len2 = dx * dx + dy * dy;
+  const t = len2 > 1e-6 ? clampN(((spx - sx1) * dx + (spy - sy1) * dy) / len2, 0, 1) : 0;
+  return Math.hypot(spx - (sx1 + dx * t), spy - (sy1 + dy * t));
+}
+// 다음 목적지를 24곳 후보 중에서 고른다 — 지금 친구와의 거리, 가는 길이 친구를 스칠 거리, 친구의 목적지와의 거리,
+// 그리고 너무 짧지 않은 이동 거리를 함께 점수 매겨 겹치거나 정면으로 부딪힐 자리는 피한다
+function yardPickTarget(a, other, now) {
+  const minY = YARD_TOP + 2, maxY = YARD_BOT - 1, spanY = Math.max(1, maxY - minY);
+  const o = (other && !other.hidden && !other.grabbed) ? other : null;
+  if (!o) {
+    for (let i = 0; i < 24; i++) {
+      const cx = 16 + Math.random() * 68, cy = minY + Math.random() * spanY;
+      a.tx = cx; a.ty = cy;
+      if (Math.hypot(cx - a.x, cy - a.y) >= 14) return;
+    }
+    return;
+  }
+  const otherStill = yardStill(o, now);
+  const minOtherD = otherStill ? 1.12 : 1.02, minSegD = otherStill ? .85 : .45;
+  let bx = a.x, by = a.y, bs = -1e9;
+  for (let i = 0; i < 24; i++) {
+    const cx = 16 + Math.random() * 68, cy = minY + Math.random() * spanY;
+    const moveD = Math.hypot(cx - a.x, cy - a.y);
+    if (moveD < 14) continue;
+    const dCur = yardEllDist(cx, cy, o.x, o.y);
+    const dTgt = yardEllDist(cx, cy, o.tx, o.ty);
+    const dSeg = yardSegEllDist(a.x, a.y, cx, cy, o.x, o.y);
+    const score = Math.min(dCur, 1.8) * 8 + Math.min(dSeg, 1.2) * 2.5 + Math.min(dTgt, 1.5) * 2 + Math.min(moveD, 36) * .04;
+    if (score > bs) { bs = score; bx = cx; by = cy; }
+    if (dCur >= minOtherD && dTgt >= .88 && dSeg >= minSegD) { a.tx = cx; a.ty = cy; return; }
+  }
+  if (bs === -1e9) { bx = clampN(a.x + (Math.random() < .5 ? -20 : 20), 16, 84); by = minY + Math.random() * spanY; }
+  a.tx = bx; a.ty = by;
+}
 function yardAvoidPair(m, s, now, dt) {
   if (!m || !s || m.hidden || s.hidden || m.grabbed || s.grabbed) return false;
   let dx = s.x - m.x, dy = s.y - m.y;
   if (dx === 0 && dy === 0) { dx = 1; dy = .25; }
-  const nx = dx / AVOID_RX, ny = dy / AVOID_RY, d = Math.hypot(nx, ny);
+  const d = yardEllDist(m.x, m.y, s.x, s.y);
   if (d >= 1) return false;
-  const ux = nx / d, uy = ny / d, push = (1 - d) * Math.min(1, dt * 8);
-  m.x -= ux * AVOID_RX * push * .28; m.y -= uy * AVOID_RY * push * .28;
-  s.x += ux * AVOID_RX * push * .72; s.y += uy * AVOID_RY * push * .72;
-  if (now > s.yieldCooldown) {
-    // 서브 친구가 잠깐 멈춰 서고, 겹치지 않는 쪽으로 목적지를 다시 잡는다
-    s.rest = Math.max(s.rest, now + 520 + Math.random() * 420);
-    s.yieldCooldown = now + 1350;
-    s.tx = clampN(s.x + ux * (AVOID_RX * 1.15), 16, 84);
-    s.ty = clampN(s.y + uy * (AVOID_RY * 1.25), YARD_TOP + 2, YARD_BOT - 1);
-  }
-  m.avoidingUntil = now + 260; s.avoidingUntil = now + 260;
+  // 안전 타원(d=1) 안으로 들어오면 둘을 서로 밀어내되, 멈춰 선 쪽은 덜 밀고 걷는 쪽이 더 비켜 선다
+  const ux = (dx / AVOID_RX) / d, uy = (dy / AVOID_RY) / d;
+  const mStill = yardStill(m, now), sStill = yardStill(s, now);
+  const wM = (mStill && !sStill) ? .08 : (!mStill && sStill) ? .92 : .28, wS = 1 - wM;
+  const push = (1 - d) * 1.02;
+  m.x -= ux * AVOID_RX * push * wM; m.y -= uy * AVOID_RY * push * wM;
+  s.x += ux * AVOID_RX * push * wS; s.y += uy * AVOID_RY * push * wS;
   yardClampPos(m); yardClampPos(s);
+  let d2 = yardEllDist(m.x, m.y, s.x, s.y);
+  if (d2 < 1) {
+    const rem = 1.02 - d2, ex = (s.x - m.x) / AVOID_RX, ey = (s.y - m.y) / AVOID_RY, l = Math.hypot(ex, ey) || 1;
+    const rx = (ex / l) * AVOID_RX * rem, ry = (ey / l) * AVOID_RY * rem;
+    s.x += rx; s.y += ry; yardClampPos(s);
+    if (yardEllDist(m.x, m.y, s.x, s.y) < 1) { m.x -= rx; m.y -= ry; yardClampPos(m); }
+  }
+  yardPose(m, m.mode || 'rest', m.back); yardPose(s, s.mode || 'rest', s.back);
   return true;
 }
 // ---------- 말풍선·간지럼 반응·롱프레스 들기 ----------
@@ -1695,7 +1779,7 @@ function yardBind(a) {
   function enterGrab() {
     if (a.grabbed || yard.edit || !a.el) return;
     a.grabbed = true;
-    a.rest = 0; a.dance = 0; a.back = false;
+    a.rest = 0; a.dance = 0; a.back = false; a.vx = 0; a.vy = 0; a.avoidSide = 0; a.avoidSideUntil = 0;
     if (a.happyTm) { clearTimeout(a.happyTm); a.happyTm = 0; }
     if (a.svg.querySelector('.hp')) { a.happy = true; a.happyOn = true; a.svg.classList.add('happy'); }  // 보리·콩이는 웃는 얼굴로
     yardPose(a, 'rest', false);
@@ -1727,6 +1811,7 @@ function yardBind(a) {
     const p = fieldPct(e);
     a.x = clampN(p.x - offX, 16, 84);
     a.y = clampN(p.y - offY, YARD_TOP + 2, YARD_BOT - 1);
+    a.vx = 0; a.vy = 0;
     yardPose(a, 'rest', false);
   });
   const finish = e => {
@@ -1748,7 +1833,7 @@ function yardBind(a) {
         a.happyTm = setTimeout(() => { a.happy = false; a.happyOn = true; a.svg.classList.remove('happy'); a.happyTm = 0; yardPose(a, a.mode, a.back); }, 450);
       }
       a.rest = yardNow() + 1100;
-      a.tx = a.x; a.ty = a.y;
+      a.tx = a.x; a.ty = a.y; a.vx = 0; a.vy = 0; a.avoidSide = 0; a.avoidSideUntil = 0;
       yardPose(a, 'rest', false);
     } else if (elapsed < 250 && !yard.edit) {
       yardPoke(a);
@@ -1766,7 +1851,7 @@ function yardDance(ms, a) {
   for (let i = 0; i < list.length; i++) {
     const x = list[i]; if (!x || !x.el || x.hidden || x.grabbed) continue;
     x.dance = yardNow() + ms;
-    x.rest = 0; x.dir = 1; x.back = false;
+    x.rest = 0; x.dir = 1; x.back = false; x.vx = 0; x.vy = 0; x.avoidSide = 0; x.avoidSideUntil = 0;
     x.svg.classList.remove('showback');
     if (x.svg.querySelector('.hp')) {
       x.happy = true; x.happyOn = true; x.svg.classList.add('happy');
