@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=41">
-<link rel="icon" href="icons/icon-192.png?v=41">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=41">
+<link rel="manifest" href="manifest.webmanifest?v=42">
+<link rel="icon" href="icons/icon-192.png?v=42">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=42">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -320,24 +320,24 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=41"></script>
-<script src="art.js?v=41"></script>
-<script src="app.js?v=41"></script>
+<script src="engine.js?v=42"></script>
+<script src="art.js?v=42"></script>
+<script src="app.js?v=42"></script>
 <script>{
-// 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 차례로 이어서 틀며, 화면을 벗어나면 멈춘다.
+// 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';
 let bgmOn=true;
 try{bgmOn=localStorage.getItem(BGM_KEY)!='0'}catch(e){}
 // 아이폰 무음 스위치를 켜면 소리가 나지 않게 한다 (작은 서재·과학실험실과 같게)
 try{navigator.audioSession.type='ambient'}catch(e){}
-// 배경음악 3곡: 한 곡이 끝나면 다음 곡으로 넘어가고 3곡이 끝나면 다시 첫 곡으로 돌아간다
+// 배경음악 3곡: 열 때 시작 곡을 무작위로 고르고, 한 곡이 끝나면 방금 곡을 뺀 나머지 두 곡을 무작위 순서로 이어서 튼다
 const BGM_LIST=['./bgm.mp3','./bgm2.mp3','./bgm3.mp3'];
-let bgmIdx=0;
+let bgmIdx=Math.floor(Math.random()*BGM_LIST.length);
 const bgm=new Audio(BGM_LIST[bgmIdx]);bgm.loop=false;bgm.volume=.25;bgm.preload='auto';
 const bgmPlay=()=>{if(!bgmOn)return;const p=bgm.play();if(p&&p.catch)p.catch(()=>{})};
-// 곡이 끝나면 다음 곡을 튼다 (1→2→3→1). 음량과 켜짐 상태는 그대로 이어지고, 화면을 벗어나 있으면 다음 곡은 돌아올 때 이어서 튼다
+// 곡이 끝나면 다음 곡을 튼다 (방금 튼 곡은 빼고 나머지 두 곡 중 하나를 무작위로). 음량과 켜짐 상태는 그대로 이어지고, 화면을 벗어나 있으면 다음 곡은 돌아올 때 이어서 튼다
 bgm.addEventListener('ended',()=>{
-  bgmIdx=(bgmIdx+1)%BGM_LIST.length;
+  bgmIdx=(bgmIdx+1+Math.floor(Math.random()*(BGM_LIST.length-1)))%BGM_LIST.length;
   bgm.src=BGM_LIST[bgmIdx];
   if(!bgmOn||document.visibilityState==='hidden')return;
   const p=bgm.play();
