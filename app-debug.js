@@ -2026,5 +2026,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|c
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });
 }
 window.__app = { get S() { return S; }, get session() { return session; }, go, E };
+window.__dbg = { yard: yard, yardStep: yardStep, yardPose: yardPose };
 go('home');
 })();
