@@ -178,6 +178,30 @@ window.dragTest=async(id)=>{
     scale:getComputedStyle(d.querySelector('.scene')).transform
   };
 };
+/* ---------- 드래그 추적 (한 단계씩 기록) ---------- */
+window.traceDrag=async(id, wantId)=>{
+  const {d,w}=W(id);
+  const el=(wantId? d.querySelector('#board .stk[data-stk="'+wantId+'"]') : d.querySelector('#board .stk:not(.inbody)'));
+  if(!el) return 'no sticker';
+  const board=d.getElementById('board'), sc=d.querySelector('.scene');
+  const info=(tag)=>{const r=el.getBoundingClientRect(), br=board.getBoundingClientRect(), k=(w.__app.S.items.stickers||[]).find(s=>s.id===el.dataset.stk);
+    return {tag, cx:+(r.left+r.width/2).toFixed(1), cy:+(r.top+r.height/2).toFixed(1), w:+r.width.toFixed(1), h:+r.height.toFixed(1),
+      boardH:+br.height.toFixed(1), boardTop:+br.top.toFixed(1), styleL:el.style.left, styleT:el.style.top,
+      kx:k?+k.x.toFixed(2):null, ky:k?+k.y.toFixed(2):null, disp:getComputedStyle(el).display, cls:el.className,
+      nodes:[...d.querySelectorAll('.stk[data-stk="'+el.dataset.stk+'"]')].map(n=>({p:n.parentElement.className.split(' ')[0], vis:getComputedStyle(n).display, r:[Math.round(n.getBoundingClientRect().left),Math.round(n.getBoundingClientRect().top)]}))};};
+  const mk=(type,x,y)=>new w.PointerEvent(type,{bubbles:true,cancelable:true,clientX:x,clientY:y,pointerId:9,pointerType:'touch',isPrimary:true,button:0,buttons:type==='pointerup'?0:1});
+  const steps=[]; const a=info('start'); steps.push(a);
+  el.dispatchEvent(mk('pointerdown',a.cx,a.cy)); await sleep(120);
+  steps.push(info('down'));
+  for(const [dx,dy] of [[0,10],[10,10],[10,0],[-10,-10]]){
+    el.dispatchEvent(mk('pointermove',a.cx+dx,a.cy+dy)); await sleep(120);
+    steps.push(info('move '+dx+','+dy));
+  }
+  const beforeUp=info('beforeUp');
+  el.dispatchEvent(mk('pointerup',a.cx-10,a.cy-10)); await sleep(300);
+  steps.push(info('afterUp'));
+  return {sticker:el.dataset.stk, scale:getComputedStyle(sc).transform, steps, beforeUp};
+};
 window.frameShot=(id)=>id;
 </script>
 </body>
