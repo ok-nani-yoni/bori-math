@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=58">
-<link rel="icon" href="icons/icon-192.png?v=58">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=58">
+<link rel="manifest" href="manifest.webmanifest?v=59">
+<link rel="icon" href="icons/icon-192.png?v=59">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=59">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -250,7 +250,11 @@ button:active{transform:translateY(2px) scale(.95)}
 .mini-char-box svg{display:block;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.14))}
 .mini-stk-layer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:visible}
 .mini-bg-stk{position:absolute;inset:0;pointer-events:none;z-index:4}
+.mini-try-layer{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:visible}
 .scene.mini .stk .stkmv{animation:none}
+/* 가게 미리보기 스티커: 손가락으로 끌어 위치를 옮겨 본다 (1:1 추적) */
+.scene.mini .stk.prev{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.scene.mini .stk.prev.grab{cursor:grabbing}
 .propbox svg{max-width:100%;max-height:100%;width:auto!important;height:100%}
 .propbox{width:100%;aspect-ratio:200/160;overflow:hidden;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--bg) 0 55%,var(--water2) 55%);border-radius:14px;padding:8px;box-sizing:border-box}
 .trybar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border-radius:18px;padding:10px 12px;box-shadow:0 3px 0 var(--line);animation:enter .35s var(--spring)}
@@ -327,6 +331,10 @@ button:active{transform:translateY(2px) scale(.95)}
 .scene.editing .chars .capy,.scene.editing .chars .axo{animation:none}
 .scene.editing .stk .stkmv{animation:none}
 .scene.editing .chars{opacity:.98;pointer-events:none}
+.scene.editing .bubble{pointer-events:none}
+/* 꾸미기 중에는 위쪽 정보 막대가 스티커 끌기를 가리지 않게 (설정 버튼만 누를 수 있게) */
+.scene.editing .stats{pointer-events:none}
+.scene.editing .stats .topbtns{pointer-events:auto}
 .stkpanel{padding:14px 16px calc(24px + env(safe-area-inset-bottom));display:grid;gap:10px}
 .stksel{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:8px 10px;box-shadow:0 2px 0 var(--line)}
 .stksel .nm{font-size:16px;min-width:5em}
@@ -475,10 +483,10 @@ body.hasdock .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=58"></script>
-<script src="art.js?v=58"></script>
-<script src="bgart.js?v=58"></script>
-<script src="app.js?v=58"></script>
+<script src="engine.js?v=59"></script>
+<script src="art.js?v=59"></script>
+<script src="bgart.js?v=59"></script>
+<script src="app.js?v=59"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';

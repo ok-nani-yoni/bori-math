@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.16.1';
+const APP_VER = 'v2.16.2';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -1110,6 +1110,28 @@ function stkBindUnstick() {
     stkUnstick(id); stkRemoveNode(id); stkMarkSel(); stkSelSync();
   });
 }
+// 스티커 꾸미기 끌기 범위: 배경 아이템은 무대(보드) 전체, 캐릭터 아이템은 그 캐릭터 몸 영역 주변 안
+function stkDragBounds(k, el) {
+  const board = document.getElementById('board'); if (!board) return { x1: 2, x2: 98, y1: 2, y2: 98 };
+  const br = board.getBoundingClientRect(); if (!br.width || !br.height) return { x1: 0, x2: 100, y1: 0, y2: 100 };
+  const er = el.getBoundingClientRect();
+  const hw = (er.width / 2) / br.width * 100, hh = (er.height / 2) / br.height * 100;
+  const an = k.anchor || stkAnchorBySlot(k.id);
+  const sx = Math.max(3, Math.min(20, hw)), sy = Math.max(4, Math.min(20, hh));
+  if (stkAnchorBySlot(k.id) === 'bg' || an === 'bg') {
+    // 배경(무대) 전체 — 스티커가 무대 밖으로 잘리지 않는 만큼만 가장자리를 남긴다
+    const mx = Math.max(3, Math.min(45, hw)), my = Math.max(4, Math.min(45, hh));
+    return { x1: mx, x2: 100 - mx, y1: my, y2: 100 - my };
+  }
+  // 캐릭터 아이템: 지금 화면에 그려진 그 캐릭터 몸 영역에 살짝 여유를 둔 안에서만 (무대 밖으로는 나가지 않게)
+  const z = stkCharZone(an === 'sub' ? '.axo' : '.capy');
+  if (!z) return { x1: sx, x2: 100 - sx, y1: sy, y2: 100 - sy };
+  const px = (z.x1 - z.x0) * .18, py = (z.y1 - z.y0) * .14;
+  const b = { x1: Math.max(z.x0 - px, sx), x2: Math.min(z.x1 + px, 100 - sx), y1: Math.max(z.y0 - py, sy), y2: Math.min(z.y1 + py, 100 - sy) };
+  if (b.x1 > b.x2) b.x1 = b.x2 = clampN((z.x0 + z.x1) / 2, sx, 100 - sx);
+  if (b.y1 > b.y2) b.y1 = b.y2 = clampN((z.y0 + z.y1) / 2, sy, 100 - sy);
+  return b;
+}
 let stkDrag = null;
 // 스티커 하나에 끌어 옮기기 손잡이를 붙인다 (한 번만)
 function stkBindEl(el, board) {
@@ -1126,7 +1148,9 @@ function stkBindEl(el, board) {
     const r = board.getBoundingClientRect(), er = el.getBoundingClientRect();
     const cx = (er.left + er.width / 2 - r.left) / r.width * 100, cy = (er.top + er.height / 2 - r.top) / r.height * 100;
     k.x = cx; k.y = cy;
-    stkDrag = { id: k.id, r: r, ox: cx - ((e.clientX - r.left) / r.width) * 100, oy: cy - ((e.clientY - r.top) / r.height) * 100, el: el };
+    // 끌 수 있는 범위: 배경 아이템은 무대 전체, 캐릭터 아이템은 그 캐릭터 몸 영역 주변 안
+    const b = stkDragBounds(k, el);
+    stkDrag = { id: k.id, r: r, b: b, ox: cx - ((e.clientX - r.left) / r.width) * 100, oy: cy - ((e.clientY - r.top) / r.height) * 100, el: el };
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
     el.classList.add('grab');
   });
@@ -1135,15 +1159,18 @@ function stkBindEl(el, board) {
     e.preventDefault();
     const k = stkOf(stkDrag.id); if (!k) return;
     const r = board.getBoundingClientRect(); stkDrag.r = r;
-    k.x = clampN(((e.clientX - r.left) / r.width) * 100 + stkDrag.ox, -4, 104);
-    k.y = clampN(((e.clientY - r.top) / r.height) * 100 + stkDrag.oy, -4, 104);
+    k.x = clampN(((e.clientX - r.left) / r.width) * 100 + stkDrag.ox, stkDrag.b.x1, stkDrag.b.x2);
+    k.y = clampN(((e.clientY - r.top) / r.height) * 100 + stkDrag.oy, stkDrag.b.y1, stkDrag.b.y2);
     el.style.left = k.x.toFixed(1) + '%'; el.style.top = k.y.toFixed(1) + '%';
   });
   const end = () => {
     if (!stkDrag) return;
     const id = stkDrag.id; stkDrag = null; el.classList.remove('grab');
-    // 옮긴 자리에 따라 어느 캐릭터를 따라 움직일지 다시 정한다
-    const k = stkOf(id); if (k) { const an = stkAnchorFor(id, k.x, k.y); if (an) { k.anchor = an; el.dataset.anchor = an; } }
+    // 배경 아이템은 배경에, 캐릭터 아이템은 붙어 있던 캐릭터 그대로 둔다 (허공으로 옮겨도 bg로 바뀌지 않게)
+    const k = stkOf(id); if (k) {
+      const an = (stkAnchorBySlot(id) === 'bg' || k.anchor === 'bg') ? 'bg' : (k.anchor === 'sub' || k.anchor === 'main') ? k.anchor : (yardEditChar === 'sub' ? 'sub' : 'main');
+      k.anchor = an; el.dataset.anchor = an;
+    }
     if (k) yardAdopt(k);   // 편집 모드에서 크게 본 자리를 마당 크기 기준 자리로
     save(); stkSyncAnim(); yardRecalib();
   };
@@ -1780,16 +1807,70 @@ function goalHTML() {
 const BOX_PRICE = 30;
 function boxReady() { return S.lastBox !== today() && S.bananas >= BOX_PRICE && boxPool().length > 0; }
 function boxPool() { return A.SHOP.filter(it => !it.need && it.price <= 120 && !S.items.owned.includes(it.id)); }
-let shopTab = 'all', tryId = '', tryBg = -1;
+let shopTab = 'all', tryId = '', tryBg = -1, tryPos = null;
+// 미리보기 스티커를 손가락으로 끌어 옮긴 자리(무대 기준 %). 다른 아이템을 고르거나 가게를 나가면 지운다
+let miniTryDrag = null;
 // 가게 미리보기(.scene.mini) 스티커: 홈 무대에서 잰 캐릭터 상자·무대 기준 비율로 그려 홈과 같은 자리에 겹친다
 function miniStkNode(id, r, an, isPrev, style) {
   const pic = A.item(id); if (!pic) return '';
   return '<div class="stk mini' + (isPrev ? ' prev' : '') + '" data-mstk="' + esc(id) + '" data-anchor="' + an + '" aria-hidden="true" style="' + style + '">' +
     '<div class="stkmv"><div class="stkrt" style="transform:rotate(' + (r || 0) + 'deg)">' + pic + '</div></div></div>';
 }
+// 미리보기 스티커 끌기: 배경 아이템은 무대 전체, 캐릭터 아이템은 그 캐릭터 몸 주변 안에서만 움직인다
+function miniTryBind() {
+  const el = document.querySelector('#miniTryLayer .stk.prev'); if (!el) return;
+  el.addEventListener('pointerdown', e => {
+    const sc = el.closest('.scene.mini'); if (!sc) return;
+    const sr = sc.getBoundingClientRect(); if (!sr.width || !sr.height) return;
+    e.preventDefault();
+    const er = el.getBoundingClientRect();
+    const hw = (el.offsetWidth / 2) / sr.width * 100, hh = (el.offsetHeight / 2) / sr.height * 100;
+    const an = el.dataset.anchor || 'bg';
+    // 손가락으로 다시 잡을 수 있게 스티커 중심은 무대 가장자리 안쪽에 둔다
+    const sx = Math.max(3, Math.min(20, hw)), sy = Math.max(4, Math.min(20, hh));
+    let b;
+    if (an === 'bg') {
+      // 배경 아이템: 배경(무대) 전체 — 스티커가 무대 밖으로 잘리지 않는 만큼만 가장자리를 남긴다
+      const mx = Math.max(3, Math.min(45, hw)), my = Math.max(4, Math.min(45, hh));
+      b = { x1: mx, x2: 100 - mx, y1: my, y2: 100 - my };
+    } else {
+      // 캐릭터 아이템: 그 캐릭터의 몸 영역에 살짝 여유를 둔 안에서만 (무대 밖으로는 나가지 않게)
+      b = { x1: sx, x2: 100 - sx, y1: sy, y2: 100 - sy };
+      const box = sc.querySelector('.mini-char-box.' + an);
+      if (box) {
+        const br = box.getBoundingClientRect();
+        const bx1 = (br.left - sr.left) / sr.width * 100, bx2 = (br.right - sr.left) / sr.width * 100;
+        const by1 = (br.top - sr.top) / sr.height * 100, by2 = (br.bottom - sr.top) / sr.height * 100;
+        const px = (bx2 - bx1) * .18, py = (by2 - by1) * .14;
+        b = { x1: Math.max(bx1 - px, sx), x2: Math.min(bx2 + px, 100 - sx), y1: Math.max(by1 - py, sy), y2: Math.min(by2 + py, 100 - sy) };
+        if (b.x1 > b.x2) b.x1 = b.x2 = 50;
+        if (b.y1 > b.y2) b.y1 = b.y2 = 50;
+      }
+    }
+    miniTryDrag = { pid: e.pointerId, el: el, sr: sr, b: b, x0: e.clientX, y0: e.clientY,
+      cx: (er.left + er.width / 2 - sr.left) / sr.width * 100, cy: (er.top + er.height / 2 - sr.top) / sr.height * 100 };
+    el.classList.add('grab');
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  el.addEventListener('pointermove', e => {
+    const d = miniTryDrag; if (!d || d.el !== el || d.pid !== e.pointerId) return;
+    e.preventDefault();
+    const x = clampN(d.cx + (e.clientX - d.x0) / d.sr.width * 100, d.b.x1, d.b.x2);
+    const y = clampN(d.cy + (e.clientY - d.y0) / d.sr.height * 100, d.b.y1, d.b.y2);
+    el.style.left = x.toFixed(2) + '%'; el.style.top = y.toFixed(2) + '%';
+    tryPos = { id: el.dataset.mstk, x: x, y: y };
+  });
+  const end = e => {
+    if (!miniTryDrag || miniTryDrag.el !== el) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== miniTryDrag.pid) return;
+    el.classList.remove('grab'); miniTryDrag = null;
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
+}
 function miniStkSync(page, tryIt) {
-  const mainL = document.getElementById('miniStkMain'), subL = document.getElementById('miniStkSub'), bgL = document.getElementById('miniBgStk');
-  if (!mainL || !subL || !bgL) return;
+  const mainL = document.getElementById('miniStkMain'), subL = document.getElementById('miniStkSub'), bgL = document.getElementById('miniBgStk'), tryL = document.getElementById('miniTryLayer');
+  const sc = document.querySelector('.scene.mini');
+  if (!mainL || !subL || !bgL || !sc) return;
   const g = yard.geo;
   const html = { main: '', sub: '', bg: '' };
   const put = (id, k, norm, isPrev) => {
@@ -1805,107 +1886,204 @@ function miniStkSync(page, tryIt) {
     html[an] += miniStkNode(id, r, an, isPrev, style);
   };
   stkList().filter(k => k.page === page).forEach(k => put(k.id, k, stkNormOf(k), false));
+  // 붙여 둔 스티커 층은 내용이 바뀔 때만 다시 그린다 (같은 내용이면 그대로 두어 깜빡이지 않게)
+  if (mainL.__h !== html.main) { mainL.innerHTML = html.main; mainL.__h = html.main; }
+  if (subL.__h !== html.sub) { subL.innerHTML = html.sub; subL.__h = html.sub; }
+  if (bgL.__h !== html.bg) { bgL.innerHTML = html.bg; bgL.__h = html.bg; }
+  if (!tryL) return;
   if (tryIt && !stkOf(tryIt.id)) {
     const an = stkAnchorBySlot(tryIt.id);
+    const sr = sc.getBoundingClientRect(), sw = sr.width || 1, sh = sr.height || 1;
+    let cx, cy, wpx;
     if (an === 'bg') {
       const p = (A.STK_POS && A.STK_POS[tryIt.slot]) || [50, 55];
-      put(tryIt.id, null, { anchor: 'bg', x: p[0], y: p[1], w: (A.STK_W && A.STK_W[tryIt.slot]) || 28 }, true);
+      cx = p[0]; cy = p[1];
+      wpx = ((A.STK_W && A.STK_W[tryIt.slot]) || 28) / 100 * sw;
     } else {
+      const box = (an === 'sub' ? subL : mainL).parentElement, br = box.getBoundingClientRect();
       const fr = STK_DEF_FR[tryIt.slot];
+      cx = (br.left - sr.left + br.width * .5) / sw * 100;
+      cy = (br.top - sr.top + br.height * (fr == null ? .4 : fr)) / sh * 100;
       const rw = g && g.actors[an] ? (stkW(tryIt.id) / 100 * g.sw) / g.actors[an].W : .35;
-      put(tryIt.id, null, { anchor: an, u: .5, v: fr == null ? .4 : fr, rw: rw }, true);
+      wpx = Math.max(8, rw * br.width);
     }
-  }
-  mainL.innerHTML = html.main; subL.innerHTML = html.sub; bgL.innerHTML = html.bg;
+    if (tryPos && tryPos.id === tryIt.id) { cx = tryPos.x; cy = tryPos.y; }
+    tryL.innerHTML = miniStkNode(tryIt.id, 0, an, true, 'left:' + cx.toFixed(2) + '%;top:' + cy.toFixed(2) + '%;width:' + wpx.toFixed(1) + 'px;transform:translate(-50%,-50%)');
+    miniTryBind();
+  } else if (tryL.innerHTML) tryL.innerHTML = '';
 }
-function bgCardHTML(i) {
-  const p = STK_PAGES[i], mine = bgOwned(i), cur = stkPage === i;
-  return '<button class="card item bgcard' + (cur ? ' on' : '') + (tryBg === i ? ' trying' : '') + (mine ? '' : ' lock') + '" data-trybg="' + i + '">' +
-    '<span class="rar bg">배경</span><span class="stkcard bgsw pg' + i + '">' + p.emoji + '</span><b class="jua">' + esc(p.title) + '</b>' +
-    '<span class="price">' + (cur ? '지금 배경 ✓' : mine ? '눌러서 바꾸기' : '🔒 ' + A.banana(16) + ' ' + p.price) + '</span></button>';
-}
-let shopScrollKeep = { tab: '', y: 0 };
-function shop() {
-  dockSet('shop');
-  { const sb = document.getElementById('shopScroll'); shopScrollKeep = sb ? { tab: shopTab, y: sb.scrollTop } : { tab: '', y: 0 }; }
-  const got = grantSpecials();
-  const own = S.items.owned, placed = stkPlaced();
+function shopTryInfo() {
   let tryIt = tryId ? A.SHOP.find(x => x.id === tryId) : null;
   if (!tryIt) tryId = '';
   if (tryBg >= STK_PAGES.length) tryBg = -1;
   if (tryIt) tryBg = -1;
-  const tryBgOn = tryBg >= 0;
-  const total = A.SHOP.length + bgShopItems().length, have = A.SHOP.filter(it => own.includes(it.id)).length + bgShopItems().filter(it => bgOwned(it.bg)).length;
-  const list = A.SHOP.filter(it => shopTab === 'all' || it.slot === shopTab);
-  const showBg = shopTab === 'all' || shopTab === 'bgpage', showStk = shopTab !== 'bgpage';
-  const boxOk = S.lastBox !== today() && boxPool().length > 0;
-  let tryBar = '';
-  if (tryBgOn) {
+  return tryIt || null;
+}
+function shopTryBarInner(tryIt) {
+  const own = S.items.owned, placed = stkPlaced();
+  if (tryBg >= 0) {
     // 배경 미리보기 카드
     const i = tryBg, p = STK_PAGES[i], mine = bgOwned(i), cur = stkPage === i;
-    tryBar = '<div class="trybar"><span class="bgsw pg' + i + '">' + p.emoji + '</span><span class="grow"><span class="rar bg">배경</span> <b>' + esc(p.title) + '</b>' +
+    return '<span class="bgsw pg' + i + '">' + p.emoji + '</span><span class="grow"><span class="rar bg">배경</span> <b>' + esc(p.title) + '</b>' +
       '<span class="muted" style="display:block;font-size:13px">' + (cur ? '지금 쓰고 있는 배경이에요' : mine ? '가지고 있는 배경이에요. 눌러서 바꿔요' : '마음에 들면 사서 바로 바꿔요') + '</span></span>' +
       (cur ? '<span class="muted">사용 중 ✓</span>' : mine ? '<button class="main" data-bgset="' + i + '">이 배경으로</button>' :
-        '<button class="yel" data-buybg="' + i + '"' + (S.bananas < p.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + p.price + ' 사기</button>') + '</div>';
-  } else if (tryIt) {
+        '<button class="yel" data-buybg="' + i + '"' + (S.bananas < p.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + p.price + ' 사기</button>');
+  }
+  if (tryIt) {
     const mine = own.includes(tryIt.id), on = mine && !!placed[tryIt.id], rr = A.rarity(tryIt), rc = rr[0], rn = rr[1];
-    tryBar = '<div class="trybar"><span class="grow"><span class="rar ' + rc + '">' + rn + '</span> <b>' + esc(tryIt.name) + '</b>' +
+    return '<span class="grow"><span class="rar ' + rc + '">' + rn + '</span> <b>' + esc(tryIt.name) + '</b>' +
       '<span class="muted" style="display:block;font-size:13px">' + (mine ? (on ? '스티커판에 붙어 있어요' : '스티커함에 있어요. 붙여 볼까?') : '마음에 들면 사서 스티커판에 붙여요') + '</span></span>' +
       (mine ? (on ? '<button data-off="' + tryIt.id + '">떼기</button>' : '<button class="main" data-stick="' + tryIt.id + '">붙이기</button>') :
         tryIt.need ? '<span class="muted">' + esc(tryIt.hint) + ' (' + needProgress(tryIt) + ')</span>' :
-          '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>') + '</div>';
+          '<button class="yel" data-buy="' + tryIt.id + '"' + (S.bananas < tryIt.price ? ' disabled' : '') + '>' + A.banana(18) + ' ' + tryIt.price + ' 사기</button>');
   }
+  return '';
+}
+function stkCardInner(it, placed) {
+  const mine = S.items.owned.includes(it.id), on = mine && !!placed[it.id], rr = A.rarity(it), rc = rr[0], rn = rr[1], lock = it.need && !mine;
+  return '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
+    '<span class="price">' + (on ? '붙임 ✓' : mine ? '스티커함에 있음' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span>';
+}
+function stkCardHTML(it, placed) {
+  const rc = A.rarity(it)[0], mine = S.items.owned.includes(it.id), on = mine && !!placed[it.id], lock = it.need && !mine;
+  return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' + stkCardInner(it, placed) + '</button>';
+}
+function bgCardInner(i) {
+  const p = STK_PAGES[i], mine = bgOwned(i), cur = stkPage === i;
+  return '<span class="rar bg">배경</span><span class="stkcard bgsw pg' + i + '">' + p.emoji + '</span><b class="jua">' + esc(p.title) + '</b>' +
+    '<span class="price">' + (cur ? '지금 배경 ✓' : mine ? '눌러서 바꾸기' : '🔒 ' + A.banana(16) + ' ' + p.price) + '</span>';
+}
+function bgCardHTML(i) {
+  const cur = stkPage === i, mine = bgOwned(i);
+  return '<button class="card item bgcard' + (cur ? ' on' : '') + (tryBg === i ? ' trying' : '') + (mine ? '' : ' lock') + '" data-trybg="' + i + '">' + bgCardInner(i) + '</button>';
+}
+function shopListHTML() {
+  const placed = stkPlaced();
+  const list = A.SHOP.filter(it => shopTab === 'all' || it.slot === shopTab);
+  const showBg = shopTab === 'all' || shopTab === 'bgpage', showStk = shopTab !== 'bgpage';
+  return (showBg ? '<div class="shelf"><div class="shelf-h"><b class="jua">🖼️ 꾸미기 배경</b><span class="muted">' + bgOwnedCount() + '/' + STK_PAGES.length + ' 가지고 있어요</span></div><div class="shop bgshop">' + STK_PAGES.map((_, i) => bgCardHTML(i)).join('') + '</div></div>' : '') +
+    (showStk ? '<div class="shop">' + list.map(it => stkCardHTML(it, placed)).join('') + '</div>' : '');
+}
+let shopScrollKeep = { tab: '', y: 0 };
+function shopBindList() {
+  $app.querySelectorAll('[data-try]').forEach(b => b.onclick = () => shopPickTry(b.dataset.try));
+  $app.querySelectorAll('[data-trybg]').forEach(b => {
+    const i = +b.dataset.trybg;
+    b.__sig = (stkPage === i) + '/' + bgOwned(i);
+    b.onclick = () => shopPickBg(i);
+  });
+}
+function shopBindTryBar() {
+  $app.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(A.SHOP.find(x => x.id === b.dataset.buy)));
+  $app.querySelectorAll('[data-buybg]').forEach(b => b.onclick = () => buyBg(+b.dataset.buybg));
+  $app.querySelectorAll('[data-stick]').forEach(b => b.onclick = () => { stkPlace(b.dataset.stick); sTap(); shopPatchCard(b.dataset.stick); shopSyncTry(); });
+  $app.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { stkUnstick(b.dataset.off); sTap(); shopPatchCard(b.dataset.off); shopSyncTry(); });
+  $app.querySelectorAll('[data-bgset]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.bgset;
+    if (bgOwned(i) && stkPage !== i) { stkPage = i; S.stkPage = i; save(); }
+    tryBg = i; tryId = ''; tryPos = null; sTap(); shopSyncTry();
+  });
+}
+function shopPatchCard(id) {
+  const it = A.SHOP.find(x => x.id === id); if (!it) return;
+  const placed = stkPlaced(), on = S.items.owned.includes(id) && !!placed[id];
+  $app.querySelectorAll('[data-try]').forEach(b => { if (b.dataset.try !== id) return; b.classList.toggle('on', on); b.innerHTML = stkCardInner(it, placed); });
+}
+// 고르는 중인 스티커·배경·카드 강조만 부분 갱신한다 (무대·목록·스크롤 위치는 그대로)
+function shopSyncTry() {
+  const tryIt = shopTryInfo();
+  const pvPg = tryBg >= 0 ? tryBg : stkPage;
+  const sc = document.querySelector('.scene.mini');
+  if (sc) {
+    STK_PAGES.forEach((_, i) => sc.classList.toggle('pg' + i, i === pvPg));
+    const bgEl = sc.querySelector('.scenebg');
+    if (bgEl && bgEl.dataset.pg !== String(pvPg)) { bgEl.innerHTML = (window.BGArt && window.BGArt[pvPg]) || ''; bgEl.dataset.pg = String(pvPg); }
+  }
+  miniStkSync(pvPg, tryBg >= 0 ? null : tryIt);
+  const pad = $app.querySelector('.pad.stack');
+  if (pad) {
+    const dex = pad.querySelector('.dex');
+    let tb = pad.querySelector('.trybar');
+    const inner = shopTryBarInner(tryIt);
+    if (!inner) { if (tb) tb.remove(); }
+    else if (!tb) { tb = document.createElement('div'); tb.className = 'trybar'; tb.innerHTML = inner; pad.insertBefore(tb, dex); }
+    else tb.innerHTML = inner;
+    shopBindTryBar();
+  }
+  $app.querySelectorAll('[data-try]').forEach(b => b.classList.toggle('trying', b.dataset.try === tryId));
+  $app.querySelectorAll('[data-trybg]').forEach(b => {
+    const i = +b.dataset.trybg, cur = stkPage === i, mine = bgOwned(i);
+    b.classList.toggle('trying', tryBg === i);
+    b.classList.toggle('on', cur);
+    b.classList.toggle('lock', !mine);
+    const sig = cur + '/' + mine;
+    if (b.__sig !== sig) { b.innerHTML = bgCardInner(i); b.__sig = sig; }
+  });
+}
+function shopPickTry(id) {
+  const it = A.SHOP.find(x => x.id === id); if (!it) return;
+  // 보고 있던 스티커를 또 누르면 붙이기/떼기
+  if (S.items.owned.includes(it.id) && tryId === it.id) {
+    if (stkOf(it.id)) stkUnstick(it.id); else stkPlace(it.id);
+    sTap(); shopPatchCard(it.id); shopSyncTry(); return;
+  }
+  if (tryId !== it.id) tryPos = null;
+  tryId = it.id; tryBg = -1; sTap();
+  shopSyncTry();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function shopPickBg(i) {
+  // 이미 가진 배경은 누르면 바로 그 배경으로 바뀐다
+  if (bgOwned(i)) { if (stkPage !== i) { stkPage = i; S.stkPage = i; save(); } tryBg = i; tryId = ''; tryPos = null; sTap(); shopSyncTry(); return; }
+  tryBg = i; tryId = ''; tryPos = null; sTap(); shopSyncTry(); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function shopGoTab(tab) {
+  shopTab = tab; tryId = ''; tryBg = -1; tryPos = null; sTap();
+  const sb = document.getElementById('shopScroll');
+  if (!sb) { shop(); return; }
+  sb.innerHTML = shopListHTML();
+  sb.scrollTop = 0;
+  $app.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === shopTab));
+  shopBindList();
+  shopSyncTry();
+}
+function shop() {
+  dockSet('shop');
+  { const sb = document.getElementById('shopScroll'); shopScrollKeep = sb ? { tab: shopTab, y: sb.scrollTop } : { tab: '', y: 0 }; }
+  tryPos = null; miniTryDrag = null;
+  const got = grantSpecials();
+  const own = S.items.owned;
+  const tryIt = shopTryInfo();
+  const tryBgOn = tryBg >= 0;
+  const total = A.SHOP.length + bgShopItems().length, have = A.SHOP.filter(it => own.includes(it.id)).length + bgShopItems().filter(it => bgOwned(it.bg)).length;
+  const boxOk = S.lastBox !== today() && boxPool().length > 0;
+  const tbInner = shopTryBarInner(tryIt);
+  const tryBar = tbInner ? '<div class="trybar">' + tbInner + '</div>' : '';
   // 가게 미리보기 무대: 배경을 고르면 그 배경으로, 스티커를 고르면 지금 배경으로 보여 준다
   const pvPg = tryBgOn ? tryBg : stkPage;
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
     '<div class="scene mini pg' + pvPg + '">' + bgArtHTML(pvPg) + '<div class="mini-bg-stk" id="miniBgStk"></div>' +
     '<div class="mini-chars"><div class="mini-char-box main"><span class="mini-char">' + A.capy({ mood: 'happy' }) + '</span><div class="mini-stk-layer" id="miniStkMain"></div></div>' +
     '<div class="mini-char-box sub"><span class="mini-char">' + A.axo({ cheer: true }) + '</span><div class="mini-stk-layer" id="miniStkSub"></div></div></div>' +
-    '<div class="pool"></div></div>' +
+    '<div class="mini-try-layer" id="miniTryLayer"></div><div class="pool"></div></div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
     '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
       (boxOk ? '하루 한 번! 아직 없는 꾸미기 하나가 나와요' : boxPool().length ? '오늘은 열었어요. 내일 또 만나요!' : '상자에 넣을 꾸미기를 다 모았어요!') + '</small></span>' + (boxOk ? '<span>' + A.banana(18) + ' ' + BOX_PRICE + '</span>' : '') + '</button>' +
     '<div class="tabs">' + [['all', '전체'], ['bgpage', '배경']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
-    '<div class="shopscroll" id="shopScroll" tabindex="0" aria-label="꾸미기 목록 (위아래로 밀어서 더 보기)">' +
-    (showBg ? '<div class="shelf"><div class="shelf-h"><b class="jua">🖼️ 꾸미기 배경</b><span class="muted">' + bgOwnedCount() + '/' + STK_PAGES.length + ' 가지고 있어요</span></div><div class="shop bgshop">' + STK_PAGES.map((_, i) => bgCardHTML(i)).join('') + '</div></div>' : '') +
-    (showStk ? '<div class="shop">' + list.map(it => {
-      const mine = own.includes(it.id), on = mine && !!placed[it.id], rr = A.rarity(it), rc = rr[0], rn = rr[1], lock = it.need && !mine;
-      return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' +
-        '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
-        '<span class="price">' + (on ? '붙임 ✓' : mine ? '스티커함에 있음' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
-    }).join('') + '</div>' : '') + '</div>';
+    '<div class="shopscroll" id="shopScroll" tabindex="0" aria-label="꾸미기 목록 (위아래로 밀어서 더 보기)">' + shopListHTML() + '</div>';
   { const sb = document.getElementById('shopScroll'); if (sb && shopScrollKeep.tab === shopTab) sb.scrollTop = shopScrollKeep.y; }
+  { const bgEl = $app.querySelector('.scene.mini .scenebg'); if (bgEl) bgEl.dataset.pg = String(pvPg); }
   miniStkSync(pvPg, tryBgOn ? null : tryIt);
-  document.getElementById('back').onclick = () => { tryId = ''; tryBg = -1; go('home'); };
-  $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; tryId = ''; tryBg = -1; sTap(); const sb = document.getElementById('shopScroll'); if (sb) sb.scrollTop = 0; shop(); });
-  document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
-    const it = A.SHOP.find(x => x.id === b.dataset.try);
-    // 보고 있던 스티커를 또 누르면 붙이기/떼기
-    if (own.includes(it.id) && tryId === it.id) { if (stkOf(it.id)) stkUnstick(it.id); else stkPlace(it.id); sTap(); shop(); return; }
-    tryId = it.id; tryBg = -1; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-  $app.querySelectorAll('[data-trybg]').forEach(b => b.onclick = () => {
-    const i = +b.dataset.trybg;
-    // 이미 가진 배경은 누르면 바로 그 배경으로 바뀐다
-    if (bgOwned(i)) { if (stkPage !== i) { stkPage = i; S.stkPage = i; save(); } tryBg = i; tryId = ''; sTap(); shop(); return; }
-    tryBg = i; tryId = ''; sTap(); shop(); window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-  $app.querySelectorAll('[data-bgset]').forEach(b => b.onclick = () => {
-    const i = +b.dataset.bgset;
-    if (bgOwned(i) && stkPage !== i) { stkPage = i; S.stkPage = i; save(); }
-    tryBg = i; tryId = ''; sTap(); shop();
-  });
-  document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buy(A.SHOP.find(x => x.id === b.dataset.buy)));
-  $app.querySelectorAll('[data-buybg]').forEach(b => b.onclick = () => buyBg(+b.dataset.buybg));
-  document.querySelectorAll('[data-stick]').forEach(b => b.onclick = () => { stkPlace(b.dataset.stick); sTap(); shop(); });
-  document.querySelectorAll('[data-off]').forEach(b => b.onclick = () => { stkUnstick(b.dataset.off); sTap(); shop(); });
+  document.getElementById('back').onclick = () => { tryId = ''; tryBg = -1; tryPos = null; go('home'); };
+  $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => shopGoTab(b.dataset.tab));
+  shopBindList(); shopBindTryBar();
   document.getElementById('box').onclick = openBox;
   if (got.length) setTimeout(() => celebrate(got[0], '특별 선물을 받았어!'), 300);
 }
 function buy(it) {
   if (!it || it.need || S.items.owned.includes(it.id) || S.bananas < it.price) return;
-  S.bananas -= it.price; S.items.owned.push(it.id); tryId = it.id; save();
+  S.bananas -= it.price; S.items.owned.push(it.id); tryId = it.id; tryPos = null; save();
   shop(); celebrate(it, '새 스티커를 샀어!', true);
 }
 function openBox() {
@@ -1914,7 +2092,7 @@ function openBox() {
   const it = pool[Math.floor(Math.random() * pool.length)];
   S.items.owned.push(it.id); save();
   const b = document.getElementById('box'); b.classList.add('shakebox'); sTap();
-  setTimeout(() => { tryId = it.id; shop(); celebrate(it, '상자에서 나왔어!', true); }, 900);
+  setTimeout(() => { tryId = it.id; tryPos = null; shop(); celebrate(it, '상자에서 나왔어!', true); }, 900);
 }
 function celebrate(it, title, fresh) {
   sYay(); confetti(22);
@@ -1938,7 +2116,7 @@ function buyBg(i) {
   if (!Array.isArray(S.bgOwned)) S.bgOwned = [0];
   S.bgOwned.push(i);
   stkPage = i; S.stkPage = i;
-  tryBg = i; tryId = '';
+  tryBg = i; tryId = ''; tryPos = null;
   save();
   shop();
   celebrateBg(i, '새 배경을 샀어!');
