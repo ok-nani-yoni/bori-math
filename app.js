@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = '12.24-설정칩동기화';
+const APP_VER = '12.25-학년이동PIN8908';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -21,7 +21,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- 저장 ----------
 function fresh() {
   return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true, bgmVol: 0.25, sfxVol: 0.55, bgmPrev: 0.55 }, bananas: 0, streak: { count: 0, last: '', bonus: [] },
-    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '', items: { owned: [], stickers: [], equip: {}, stk: 2 }, diagDone: false };
+    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '8908', items: { owned: [], stickers: [], equip: {}, stk: 2 }, diagDone: false };
 }
 let mem = null;
 function load() {
@@ -68,6 +68,8 @@ function fixStageDays() {
   if (ch) save();
 }
 fixStageDays();
+// 12/18: 처음부터 어른용 학습 리포트를 8908로 잠가 둔다 (비어 있으면 8908, 리포트 안에서 바꿀 수 있음)
+if (!S.pin) { S.pin = '8908'; save(); }
 function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], days: [], mastered: false, via: '', at: '' }); }
 
@@ -1219,12 +1221,28 @@ function parent() {
     '<div class="card"><h3 style="margin-top:0">단계와 교육과정 성취기준</h3><p class="muted">2022 개정 교육과정(교육부 고시 제2022-33호). 지금 단계: ' + esc(E.STAGE[f].name) + '. 복습 대기 ' + S.reviews.length + '문제.</p><div style="overflow-x:auto"><table><thead><tr><th>단계</th><th>성취기준</th><th>상태</th></tr></thead><tbody>' +
       E.STAGES.map(s => { const x = st(s.id), a = recentAcc(s.id); return '<tr><td>' + esc(s.name) + '<br><span class="muted">' + s.grade + '</span></td><td><span class="tag">[' + s.std + ']</span> <span class="muted">' + esc(E.STD[s.std]) + '</span></td><td>' + (x.mastered ? (x.via === 'diag' ? '진단 통과' : '익힘 ' + x.at.slice(5)) : s.id === f ? '연습 중' : '대기') + (!x.mastered && s.id === f ? '<br><span class="muted">' + masteryText(s.id) + '</span>' : '') + (a !== null && x.via !== 'diag' ? '<br><span class="muted">최근 ' + Math.round(a * 100) + '%</span>' : '') + '</td></tr>'; }).join('') +
     '</tbody></table></div></div>' +
+    '<div class="card stack"><h3 style="margin:0">학년</h3>' +
+      '<label>올해(' + schoolYear() + '학년도) 학년 <select id="pG">' + [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (curGrade() === n ? ' selected' : '') + '>' + n + '학년</option>').join('') + '</select></label>' +
+      '<p class="muted" style="margin:0">매년 3월에 저절로 한 학년 올라가고, 새 학년 단계가 열려요.</p>' +
+      '<button id="pGsave">학년 저장</button>' +
+      '<details><summary>비밀번호 바꾸기</summary><p class="muted">지금은 ' + esc(S.pin) + ' 로 잠겨 있어요. 숫자 4개로 바꿀 수 있어요.</p><div class="row"><input id="pPin" inputmode="numeric" maxlength="4" placeholder="새 숫자 4개" style="flex:1"><button id="pPinSave" style="flex:none">바꾸기</button></div></details>' +
+    '</div>' +
     '<div class="card stack"><h3 style="margin:0">관리</h3><p class="muted" style="margin:0">아이 기록을 새로 시작할 때만 써요. 되돌릴 수 없어요.</p>' +
       '<button id="reDiag">진단 다시 하기 (익힌 단계 기록 초기화)</button>' +
       '<button id="wipe" style="background:var(--red);color:#fff">모든 기록 지우기</button></div>' +
     '<button class="ghost" id="lock">잠그고 닫기</button></div>';
   document.getElementById('back').onclick = () => { parentOpen = false; go('settings'); };
   document.getElementById('lock').onclick = () => { parentOpen = false; go('settings'); };
+  document.getElementById('pGsave').onclick = () => {
+    const ng = +document.getElementById('pG').value;
+    if (ng !== curGrade()) { S.grade = { g: ng, sy: schoolYear() }; S.lastGrade = ng; save(); }
+    sTap(); toast('학년을 ' + ng + '학년으로 저장했어요.'); parent();
+  };
+  document.getElementById('pPinSave').onclick = () => {
+    const v = (document.getElementById('pPin').value || '').replace(/[^0-9]/g, '');
+    if (v.length !== 4) { toast('숫자 4개를 넣어 주세요.'); return; }
+    S.pin = v; save(); sTap(); toast('비밀번호를 바꿨어요.'); parent();
+  };
   document.getElementById('reDiag').onclick = () => {
     if (!confirm('진단을 다시 할까요? 익힌 단계 기록이 초기화돼요.')) return;
     for (const k in S.stages) { S.stages[k].mastered = false; S.stages[k].hist = []; }
@@ -1249,8 +1267,7 @@ function settings() {
     '</div>' +
     '<div class="card stack"><h3 style="margin:0">기본 설정</h3>' +
       '<label>앱 안에서 부를 이름 <input id="sName" maxlength="10" value="' + esc(S.name) + '"></label>' +
-      '<label>올해(' + schoolYear() + '학년도) 학년 <select id="sG">' + [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + (curGrade() === n ? ' selected' : '') + '>' + n + '학년</option>').join('') + '</select></label>' +
-      '<p class="muted" style="margin:0">매년 3월에 저절로 한 학년 올라가고, 새 학년 단계가 열려요.</p>' +
+      '<p class="muted" style="margin:0">학년은 맨 아래 어른용 학습 리포트에서 바꿀 수 있어요.</p>' +
       '<label>하루 문제 수 <select id="sN">' + [10, 15, 20].map(n => '<option' + (S.settings.perDay === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       '<button id="sSave">설정 저장</button>' +
     '</div>' +
@@ -1273,7 +1290,6 @@ function settings() {
   document.getElementById('sSave').onclick = () => {
     S.name = document.getElementById('sName').value.trim().slice(0, 10) || S.name;
     S.settings.perDay = +document.getElementById('sN').value;
-    const ng = +document.getElementById('sG').value; if (ng !== curGrade()) { S.grade = { g: ng, sy: schoolYear() }; S.lastGrade = ng; }
     save(); sTap(); toast('저장했어요.');
   };
   const bk = document.getElementById('bk'); bk.value = JSON.stringify(S);
