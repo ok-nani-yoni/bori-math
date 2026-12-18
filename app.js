@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.6';
+const APP_VER = 'v2.7';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -764,6 +764,8 @@ function stkList() {
     if (k.layer !== 'back' && k.layer !== 'front') k.layer = stkDefaultLayer(k.id);
     // 어느 마당(페이지)에 붙인 스티커인지. 예전 기록은 1페이지로 친다
     if (k.page !== 1 && k.page !== 2) k.page = 0;
+    // 어느 면에 붙인 스티커인지. 예전 기록은 앞면으로 친다
+    if (k.side !== 'back') k.side = 'front';
   });
   return S.items.stickers;
 }
@@ -788,9 +790,10 @@ function stkMigrate() {
 // 가진 스티커 하나를 스티커판에 붙인다 (이미 붙어 있으면 그대로 둔다)
 // 새 스티커를 처음 붙일 자리: 지금 그려진 캐릭터의 부위에 맞춘다 (마당 크기가 바뀌어도 제자리)
 function yardDefaultPos(slot) {
-  if (slot === 'bg') return null;
+  if (slot === 'bg' || (yard.edit && yardEditChar === 'bg')) return null;
   const sc = document.querySelector('.scene'); if (!sc) return null;
-  const ch = sc.querySelector('.chars ' + (slot === 'axo' ? '.axo' : '.capy'));
+  const want = yard.edit ? (yardEditChar === 'sub' ? '.axo' : '.capy') : (slot === 'axo' ? '.axo' : '.capy');
+  const ch = sc.querySelector('.chars ' + want);
   if (!ch) return null;
   const b = sc.getBoundingClientRect(), r = ch.getBoundingClientRect();
   if (!b.width || !b.height || !r.width || !r.height) return null;
@@ -807,6 +810,7 @@ function stkPlace(id) {
     let h = 0; for (const c of id) h += c.charCodeAt(0);
     const k = { id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0, page: stkPage };
     k.anchor = stkAnchorFor(id, k.x, k.y);
+    if (yard.edit) { k.anchor = yardEditChar === 'bg' ? 'bg' : yardEditChar; k.side = yardEditSide; }
     stkList().push(k);
     yardAdopt(k);      // 편집 모드에서 크게 본 자리라면 마당 크기 기준으로
   }
@@ -1087,7 +1091,7 @@ function stkSelSync() {
   else if (!want && bar) { bar.insertAdjacentHTML('beforebegin', stkSelHTML()); bar.remove(); }
 }
 function stkPanelInner() {
-  return stkSelHTML() +
+  return yardBarHTML() + stkSelHTML() +
     '<div class="row" style="justify-content:space-between;padding:0 2px"><b class="jua" style="font-size:18px">내 스티커함</b><span class="muted" id="stkCount">' + stkCountText() + '</span></div>' +
     (S.items.owned.length
       ? '<div class="stklist">' + S.items.owned.map(id => {
@@ -1111,9 +1115,27 @@ function stkBindPanel() {
     const sc = document.querySelector('.scene'); if (sc) sc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
   p.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => stkAct(b.dataset.stkact));
+  p.querySelectorAll('[data-ychar]').forEach(b => b.onclick = () => {
+    const v = b.dataset.ychar; if (v === yardEditChar) return;
+    yardEditChar = v; stkSel = null; sTap(); home();
+  });
+  p.querySelectorAll('[data-yside]').forEach(b => b.onclick = () => {
+    const v = b.dataset.yside; if (v === yardEditSide) return;
+    yardEditSide = v; stkSel = null; sTap(); home();
+  });
 }
 
 // ---------- 꾸미기 마당 산책 (캐릭터가 마당을 아장아장 걷는다) ----------
+// 편집 모드에서는 꾸밀 캐릭터 한 명만 골라 크게 보고, 앞모습/뒷모습을 따로 꾸민다
+const YARD_CHARS = [['main', '보리'], ['sub', '몽글이']];
+let yardEditChar = 'main', yardEditSide = 'front';
+function yardBarHTML() {
+  const c = yardEditChar, sd = yardEditSide;
+  const bt = (key, on, label, attr) => '<button type="button" ' + attr + '="' + key + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + label + '</button>';
+  let h = YARD_CHARS.map(x => bt(x[0], c === x[0], x[1], 'data-ychar')).join('') + bt('bg', c === 'bg', '배경', 'data-ychar');
+  if (c !== 'bg') h += '<span class="ysep"></span>' + bt('front', sd === 'front', '앞모습', 'data-yside') + bt('back', sd === 'back', '뒷모습', 'data-yside');
+  return '<div class="ychar" role="group" aria-label="꾸밀 캐릭터와 면">' + h + '</div>';
+}
 // 보리·콩이는 .capy, 몽글이·깡총이는 .axo. 화면 안쪽(위, dy < 0)으로 걸으면 뒷모습(*-back.png)으로 바뀐다.
 // 꾸미기(편집) 모드에서는 캐릭터가 큼직해져 스티커를 붙이기 쉽고, 끄면 원래 크기로 돌아와 함께 걷는다.
 const YARD_TOP = 63, YARD_BOT = 97;                        // 발끝이 오갈 수 있는 위·아래(%)
@@ -1141,12 +1163,16 @@ function yardStart() {
     const svg = el.querySelector(sel), body = el.querySelector('.abody');
     if (!svg || !body) return null;
     const ed = YARD_EDIT[key] || { x: hx, y: hy, z: 1 };
-    const a = { key: key, el: el, svg: svg, body: body, fx: hx, fy: hy, zoom: yard.edit ? ed.z : 1,
-      homeX: yard.edit ? ed.x : hx, homeY: yard.edit ? ed.y : hy,
+    const solo = yard.edit && yardEditChar !== 'bg';        // 한 명만 골라 꾸미는 중
+    const pick = !solo || yardEditChar === key;             // 지금 꾸미는 캐릭터인가
+    const a = { key: key, el: el, svg: svg, body: body, fx: hx, fy: hy, hidden: solo && !pick,
+      zoom: yard.edit && pick ? ed.z : 1,
+      homeX: yard.edit && pick ? 50 : hx, homeY: yard.edit && pick ? ed.y : hy,
       x: 0, y: 0, tx: 0, ty: 0, dir: key === 'main' ? 1 : -1, speed: sp,
       rest: 0, poke: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1 };
     a.x = a.tx = a.homeX; a.y = a.ty = a.homeY;
     a.s0 = yardDepth(a.fy);
+    if (a.hidden) el.style.display = 'none';
     el.classList.remove('walk', 'rest', 'poke');
     // 걷는 중에도 손가락이 닿는 순간 바로 반응하게 (click은 움직이는 대상에서 놓칠 수 있다)
     el.addEventListener('pointerdown', e => { if (e.button && e.button > 0) return; yardPoke(a); });
@@ -1161,7 +1187,7 @@ function yardStart() {
   yardMigrate();
   yardCalib();
   yard.actors.forEach(a => yardPose(a, 'rest', false));
-  yardFollow();
+  yardFollow(); yardBgVis();
   if (yardQuiet) return;      // 움직임 줄이기 설정이면 제자리에 정면으로 세워 둔다
   yard.on = true;
   yard.raf = requestAnimationFrame(yardTick);
@@ -1194,13 +1220,14 @@ function yardPose(a, mode, back) {
   }
 }
 function yardStep(a, now, dt) {
+  if (a.hidden) return;
   if (yard.edit) {
     // 스티커 붙이기 편하게 제자리로 돌아와 정면으로 선다
-    a.dir = 1; a.back = false;
+    a.dir = 1;
     const dx = a.homeX - a.x, dy = a.homeY - a.y;
     if (Math.abs(dx) + Math.abs(dy) > .3) { a.x += dx * Math.min(1, dt * 6); a.y += dy * Math.min(1, dt * 6); }
     else { a.x = a.homeX; a.y = a.homeY; }
-    yardPose(a, 'rest', false);
+    yardPose(a, 'rest', yardEditChar === a.key && yardEditSide === 'back');
     return;
   }
   if (now < a.poke) { yardPose(a, 'poke', false); return; }
@@ -1273,6 +1300,7 @@ function yardCalib() {
   const sw = sc.clientWidth || 1, sh = sc.clientHeight || 1;
   yard.sk = { main: [], sub: [] };
   const list = stkPageList();
+  yard.skBg = list.filter(k => (k.anchor || stkAnchorBySlot(k.id)) === 'bg').map(k => stkEl(k.id)).filter(Boolean);
   yard.actors.forEach(a => {
     const hf = yardHomeFeet(a), s0 = a.s0 || 1;
     yard.sk[a.key] = list.filter(k => (k.anchor || stkAnchorBySlot(k.id)) === a.key).map(k => {
@@ -1290,10 +1318,12 @@ function yardFollow() {
     const ft = yardFeet(a), z = yardDepth(a.y) * a.zoom / (a.s0 || 1);
     // 캐릭터와 똑같은 좌표계: 발끝 기준으로 같이 옮겨지고, 방향이 바뀌면 스티커 그림도 같이 뒤집힌다
     const tf = 'translate(-50%,-50%) scale(' + (a.dir < 0 ? -z : z).toFixed(3) + ',' + z.toFixed(3) + ')';
-    // 뒷모습을 보여 줄 때는 앞면에 붙인 스티커가 떠 보이지 않게 감춘다
-    const vis = a.back ? 'hidden' : '';
     for (let i = 0; i < L.length; i++) {
       const it = L[i];
+      // 앞모습일 때는 앞면 스티커만, 뒷모습일 때는 뒷면 스티커만 보인다
+      const vis = (yard.edit
+        ? (yardEditChar === a.key && (it.k.side || 'front') === yardEditSide)
+        : a.back ? (it.k.side === 'back') : (it.k.side || 'front') === 'front') ? '' : 'hidden';
       it.el.style.left = ((ft.x + a.dir * it.dx * z) / sw * 100).toFixed(2) + '%';
       it.el.style.top = ((ft.y + it.dy * z) / sh * 100).toFixed(2) + '%';
       if (it.el.__tf !== tf) { it.el.style.transform = tf; it.el.__tf = tf; }
@@ -1306,7 +1336,12 @@ function yardSkMode(a, mode) {
   const L = yard.sk[a.key]; if (!L) return;
   for (let i = 0; i < L.length; i++) L[i].el.classList.toggle('mvw', mode === 'walk');
 }
-function yardRecalib() { if (yard.ready) { yardCalib(); yardFollow(); } }
+function yardBgVis() {
+  const L = yard.skBg; if (!L) return;
+  const v = yard.edit && yardEditChar !== 'bg' ? 'hidden' : '';
+  for (let i = 0; i < L.length; i++) if (L[i].style.visibility !== v) L[i].style.visibility = v;
+}
+function yardRecalib() { if (yard.ready) { yardCalib(); yardFollow(); yardBgVis(); } }
 // 편집 모드에서 크게 보이는 캐릭터에 스티커를 붙였을 때, 그 자리를 '마당 크기 기준' 자리로 되돌린다
 function yardAdopt(k) {
   if (!yard.ready || !k) return;
