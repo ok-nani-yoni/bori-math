@@ -4,17 +4,164 @@
 <meta charset="utf-8">
 <title>v2.15 검증 (390×844) — 검증 후 삭제</title>
 <style>
-html,body{margin:0;background:#e8e2d6;font:14px system-ui}
-.wrap{display:flex;gap:20px;padding:12px;align-items:flex-start}
+html,body{margin:0;background:#e8e2d6;font:13px system-ui}
+.bar{padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.bar button{font:13px system-ui;padding:4px 8px;border:1px solid #b8a98c;border-radius:8px;background:#fff;cursor:pointer}
+.wrap{display:flex;gap:20px;padding:0 12px 12px;align-items:flex-start}
 figure{margin:0}
 figcaption{font:600 13px system-ui;color:#3b2414;padding:0 0 4px 4px}
 iframe{width:390px;height:844px;border:0;background:#fff;border-radius:10px;box-shadow:0 6px 20px #0002}
+pre{position:absolute;left:860px;top:8px;width:520px;max-height:900px;overflow:auto;background:#fff;border:1px solid #ccc;padding:6px;font:11px/1.35 monospace;white-space:pre-wrap;margin:0}
 </style>
 </head>
 <body>
+<div class="bar">
+  <b>검증 도구(임시):</b>
+  <button id="bPinch">핀치 차단 이벤트</button>
+  <button id="bGrabBori">보리 들기/끌기</button>
+  <button id="bGrabMongle">몽글이 들기</button>
+  <button id="bGrabKongi">콩이 들기/끌기</button>
+  <button id="bGrabKkang">깡총이 들기</button>
+  <button id="bPokeBori">보리 톡</button>
+  <button id="bCollideBori">보리 충돌회피</button>
+  <button id="bCollideCarrot">콩이 충돌회피</button>
+  <button id="bHoldBori">들고 유지(스샷용)</button>
+  <button id="bRelease">놓기</button>
+  <button id="bClear">로그 지우기</button>
+</div>
 <div class="wrap">
   <figure><figcaption>보리 연산 · v2.15 · 390×844</figcaption><iframe id="f1" src="./index.html?v=55"></iframe></figure>
   <figure><figcaption>콩이 연산 · v2.15 · 390×844</figcaption><iframe id="f2" src="./carrot/index.html?v=45"></iframe></figure>
 </div>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById('out');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function log(k, v) { out.textContent += k + ': ' + JSON.stringify(v) + '\n'; out.scrollTop = out.scrollHeight; }
+function W(id) { const f = document.getElementById(id); return { d: f.contentDocument, w: f.contentWindow }; }
+['f1', 'f2'].forEach(id => {
+  const f = document.getElementById(id);
+  f.addEventListener('load', () => {
+    const w = f.contentWindow;
+    w.__errs = [];
+    w.addEventListener('error', e => w.__errs.push('error: ' + e.message));
+    w.addEventListener('unhandledrejection', e => w.__errs.push('rej: ' + e.reason));
+  });
+});
+function pe(w, el, type, x, y, pid) {
+  el.dispatchEvent(new w.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: pid || 1, pointerType: 'touch', isPrimary: true, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
+}
+function box(el) { const b = el.getBoundingClientRect(); return { x: +b.left.toFixed(1), y: +b.top.toFixed(1), w: +b.width.toFixed(1), h: +b.height.toFixed(1) }; }
+function actorState(act) {
+  const b = act.querySelector('.say-bubble'), svg = act.querySelector('svg');
+  return { cls: act.className, left: act.style.left, top: act.style.top, z: act.style.zIndex,
+    bubble: b ? b.textContent : null, bubbleShow: b ? b.classList.contains('show') : null,
+    tk: !!act.querySelector('.tk-layer'), tkPop: act.querySelectorAll('.tk-pop').length, happy: svg ? svg.classList.contains('happy') : null };
+}
+document.getElementById('bClear').onclick = () => { out.textContent = ''; };
+
+document.getElementById('bPinch').onclick = () => {
+  for (const id of ['f1', 'f2']) {
+    const { d, w } = W(id);
+    const g = new w.Event('gesturestart', { bubbles: true, cancelable: true }); d.dispatchEvent(g);
+    const gc = new w.Event('gesturechange', { bubbles: true, cancelable: true }); d.dispatchEvent(gc);
+    const ts = new w.Event('touchstart', { bubbles: true, cancelable: true }); Object.defineProperty(ts, 'touches', { value: [{ identifier: 1 }, { identifier: 2 }] }); d.dispatchEvent(ts);
+    const tm = new w.Event('touchmove', { bubbles: true, cancelable: true }); Object.defineProperty(tm, 'touches', { value: [{ identifier: 1 }, { identifier: 2 }] }); d.dispatchEvent(tm);
+    const ts1 = new w.Event('touchstart', { bubbles: true, cancelable: true }); Object.defineProperty(ts1, 'touches', { value: [{ identifier: 1 }] }); d.dispatchEvent(ts1);
+    log('pinch ' + id, { meta: d.querySelector('meta[name=viewport]').content, gestureStartPrevented: g.defaultPrevented, gestureChangePrevented: gc.defaultPrevented, pinchTouchStartPrevented: ts.defaultPrevented, pinchTouchMovePrevented: tm.defaultPrevented, singleTouchStartPrevented: ts1.defaultPrevented });
+  }
+};
+
+window.__held = {};
+async function grabTest(fid, which) {
+  const { d, w } = W(fid);
+  const act = d.querySelector('.actor.' + which);
+  const b0 = act.getBoundingClientRect();
+  const cx = b0.left + b0.width / 2, cy = b0.top + b0.height * 0.6;
+  pe(w, act, 'pointerdown', cx, cy, 7);
+  await sleep(330);
+  log('grab ' + fid + '.' + which + ' held', actorState(act));
+  pe(w, act, 'pointermove', cx + 40, cy + 6, 7);
+  await sleep(70);
+  pe(w, act, 'pointermove', cx + 120, cy - 30, 7);
+  await sleep(70);
+  log('grab ' + fid + '.' + which + ' moved', actorState(act));
+  const fld = d.querySelector('.chars.yard').getBoundingClientRect();
+  log('grab ' + fid + '.' + which + ' field', { leftPct: act.style.left, topPct: act.style.top, fieldW: +fld.width.toFixed(1), fieldH: +fld.height.toFixed(1) });
+  pe(w, act, 'pointerup', cx + 120, cy - 30, 7);
+  await sleep(120);
+  log('grab ' + fid + '.' + which + ' released', actorState(act));
+  await sleep(1300);
+  log('grab ' + fid + '.' + which + ' after 1.3s', actorState(act));
+}
+document.getElementById('bGrabBori').onclick = () => grabTest('f1', 'main');
+document.getElementById('bGrabMongle').onclick = () => grabTest('f1', 'sub');
+document.getElementById('bGrabKongi').onclick = () => grabTest('f2', 'main');
+document.getElementById('bGrabKkang').onclick = () => grabTest('f2', 'sub');
+
+document.getElementById('bPokeBori').onclick = async () => {
+  const { d, w } = W('f1');
+  const act = d.querySelector('.actor.main');
+  const b0 = act.getBoundingClientRect();
+  const cx = b0.left + b0.width / 2, cy = b0.top + b0.height * 0.6;
+  pe(w, act, 'pointerdown', cx, cy, 9);
+  await sleep(60);
+  pe(w, act, 'pointerup', cx, cy, 9);
+  await sleep(60);
+  log('poke f1.main', actorState(act));
+};
+
+async function collideTest(fid) {
+  const { d, w } = W(fid);
+  const fld = d.querySelector('.chars.yard').getBoundingClientRect();
+  const place = async (act, tx, ty, pid) => {
+    const b0 = act.getBoundingClientRect();
+    const cx = b0.left + b0.width / 2, cy = b0.top + b0.height * 0.6;
+    const x0 = parseFloat(act.style.left), y0 = parseFloat(act.style.top);
+    const offX = (cx - fld.left) / fld.width * 100 - x0, offY = (cy - fld.top) / fld.height * 100 - y0;
+    pe(w, act, 'pointerdown', cx, cy, pid);
+    await sleep(320);
+    const px = fld.left + (tx + offX) / 100 * fld.width, py = fld.top + (ty + offY) / 100 * fld.height;
+    pe(w, act, 'pointermove', px, py, pid);
+    await sleep(60);
+    pe(w, act, 'pointerup', px, py, pid);
+    await sleep(60);
+  };
+  const m = d.querySelector('.actor.main'), s = d.querySelector('.actor.sub');
+  await place(m, 50, 90, 21);
+  await place(s, 52, 90, 22);
+  const pos = () => {
+    const mx = parseFloat(m.style.left), my = parseFloat(m.style.top), sx = parseFloat(s.style.left), sy = parseFloat(s.style.top);
+    const nx = (sx - mx) / 26, ny = (sy - my) / 8, dist = Math.hypot(nx, ny);
+    return { mx: +mx.toFixed(1), my: +my.toFixed(1), sx: +sx.toFixed(1), sy: +sy.toFixed(1), nx: +nx.toFixed(2), ny: +ny.toFixed(2), d: +dist.toFixed(2), mCls: m.className, sCls: s.className };
+  };
+  log('collide ' + fid + ' t0', pos());
+  for (const t of [150, 300, 600, 1000]) { await sleep(t === 150 ? 150 : t - (t === 300 ? 150 : t === 600 ? 300 : 600)); log('collide ' + fid + ' +' + t + 'ms', pos()); }
+}
+document.getElementById('bCollideBori').onclick = () => collideTest('f1');
+document.getElementById('bCollideCarrot').onclick = () => collideTest('f2');
+
+// 화면 캡처용: 보리를 끌어 들고 있는 상태로 유지한다
+document.getElementById('bHoldBori').onclick = async () => {
+  const { d, w } = W('f1');
+  const act = d.querySelector('.actor.main');
+  const b0 = act.getBoundingClientRect();
+  const cx = b0.left + b0.width / 2, cy = b0.top + b0.height * 0.6;
+  pe(w, act, 'pointerdown', cx, cy, 31);
+  await sleep(330);
+  pe(w, act, 'pointermove', cx + 30, cy - 40, 31);
+  await sleep(120);
+  window.__held.f1 = act;
+  log('hold f1', actorState(act));
+};
+document.getElementById('bRelease').onclick = () => {
+  for (const id of Object.keys(window.__held)) {
+    const { w } = W(id); const act = window.__held[id];
+    pe(w, act, 'pointerup', 0, 0, 31);
+    log('release ' + id, actorState(act));
+  }
+  window.__held = {};
+};
+</script>
 </body>
 </html>
