@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.17.1';
+const APP_VER = 'v2.18';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -910,8 +910,23 @@ function yardDefaultPos(slot) {
   return [A0.hf.x / g.sw * 100, (A0.hf.y + ((fr == null ? .4 : fr) - 1) * A0.H) / g.sh * 100];
 }
 function stkTabTarget() { return yardEditChar === 'bg' ? 'bg' : (yardEditChar === 'sub' ? 'sub' : 'main'); }
-// v2.17: 이 스티커가 지금 편집 중인 탭(보리·몽글이·배경)에 붙어 있는지 (편집이 아니면 붙어 있기만 하면 참)
-function stkOnTab(k) { return !!k && (!yard.edit || (k.anchor || stkAnchorBySlot(k.id)) === stkTabTarget()); }
+// 스티커를 어느 면에 붙였는지: 정면(front) · 뒷모습(back). 예전 기록은 정면으로 친다
+function stkSideOf(k) { return k && k.side === 'back' ? 'back' : 'front'; }
+// v2.18: 이 스티커가 지금 편집 중인 탭(보리·몽글이·배경 + 앞모습·뒷모습)에 붙어 있는지
+// (편집이 아니면 붙어 있기만 하면 참). 캐릭터는 지금 보는 면에 붙은 스티커만 이 탭으로 친다
+function stkOnTab(k) {
+  if (!k) return false;
+  if (!yard.edit) return true;
+  const an = k.anchor || stkAnchorBySlot(k.id);
+  if (an !== stkTabTarget()) return false;
+  return an === 'bg' || stkSideOf(k) === yardEditSide;
+}
+// 지금 탭에는 없지만 다른 곳(다른 면·다른 캐릭터·배경)에 붙어 있는 스티커 안내
+function stkOtherPlaceText(k) {
+  const an = k && (k.anchor || stkAnchorBySlot(k.id));
+  if (yard.edit && an === stkTabTarget() && an !== 'bg') return (stkSideOf(k) === 'back' ? '뒷모습에' : '앞모습에') + ' 붙어 있어요';
+  return '다른 곳에 붙어 있어요';
+}
 function stkPlacedHere() { const o = {}; stkPageList().forEach(k => { if (stkOnTab(k)) o[k.id] = k; }); return o; }
 function stkPlace(id) {
   const it = A.SHOP.find(x => x.id === id);
@@ -921,7 +936,7 @@ function stkPlace(id) {
   if (ex) {
     // 다른 탭(다른 캐릭터·배경)에 붙어 있던 스티커 → 지금 탭으로 옮겨 붙인다 (v2.17 슬롯 경계 없음)
     const p = yardDefaultPos(it.slot) || (A.STK_POS && A.STK_POS[it.slot]) || [50, 50];
-    ex.anchor = stkTabTarget(); ex.side = yardEditSide; ex.x = p[0]; ex.y = p[1];
+    ex.anchor = stkTabTarget(); ex.side = stkTabTarget() === 'bg' ? 'front' : yardEditSide; ex.x = p[0]; ex.y = p[1];
     yardAdopt(ex);
     const el = stkEl(id); if (el) el.dataset.anchor = ex.anchor;
     stkSel = id; save(); return;
@@ -932,9 +947,9 @@ function stkPlace(id) {
     const k = { id: id, x: clampN(p[0] + (h % 13) - 6, 12, 88), y: clampN(p[1] + (h % 9) - 4, 10, 90), s: 1, r: 0, page: stkPage };
     if (yard.edit) {
       // v2.17: 아이템의 캐릭터 슬롯 구분 없이, 지금 고른 탭(보리·몽글이·배경)에 그대로 붙인다
-      k.anchor = stkTabTarget(); k.side = yardEditSide;
+      k.anchor = stkTabTarget(); k.side = stkTabTarget() === 'bg' ? 'front' : yardEditSide;
     } else {
-      k.anchor = stkAnchorFor(id, k.x, k.y);
+      k.anchor = stkAnchorFor(id, k.x, k.y); k.side = 'front'; k.layer = stkDefaultLayer(id);
     }
     stkList().push(k);
     yardAdopt(k);      // 편집 모드에서 크게 본 자리라면 마당 크기 기준으로
@@ -1090,7 +1105,7 @@ function stkApplyStyle(id) {
 // v2.17: 편집 모드의 캐릭터 스티커는 캐릭터 몸(z-index zA) 기준 앞/뒤로 그리고, 그 안에서 층(뒤→앞) 순서를 지킨다
 function stkEditZOf(k, zm, a) {
   const zA = 100 + Math.round(a.y * 2), z = (zm && zm[k.id]) || 150;
-  const matched = ((k.side === 'back') === !!a.back);
+  const matched = (stkSideOf(k) === 'back') === !!a.back;
   return matched ? zA + 1 + z : zA - 200 + z;
 }
 function stkApplyZ() {
@@ -1224,12 +1239,12 @@ function stkSelNow() {
 function stkCountText() { return '붙인 스티커 ' + Object.keys(yard.edit ? stkPlacedHere() : stkPlaced()).length + ' / ' + S.items.owned.length + '개'; }
 function stkSelBarInner() {
   const sel = stkSelNow(); if (!sel) return '';
-  const ex = stkOf(sel.id), on = stkOnTab(ex), other = !!ex && !on, dis = on ? '' : ' disabled';
-  return '<span class="nm grow"><b class="jua">' + esc(sel.name) + '</b><small class="muted">' + (on ? '붙어 있어요' : other ? '다른 곳에 붙어 있어요' : '떼어 둔 스티커') + '</small></span>' +
+  const ex = stkOf(sel.id), on = stkOnTab(ex), other = !!ex && !on, dis = ex ? '' : ' disabled';   // 붙어 있으면(반대 면이라도) 크기·회전·층·떼기를 쓸 수 있다
+  return '<span class="nm grow"><b class="jua">' + esc(sel.name) + '</b><small class="muted">' + (on ? '붙어 있어요' : other ? stkOtherPlaceText(ex) : '떼어 둔 스티커') + '</small></span>' +
     '<span class="stkops"><button data-stkact="small"' + dis + '>작게</button><button data-stkact="big"' + dis + '>크게</button>' +
     '<button data-stkact="rot"' + dis + '>돌리기</button><button data-stkact="front"' + dis + '>앞으로</button><button data-stkact="back"' + dis + '>뒤로</button></span>' +
     '<span class="stkpair"><button class="stkon" data-stkact="on"' + (on ? ' disabled' : '') + '>붙이기 ＋</button>' +
-    '<button class="red" data-stkact="off"' + (on ? '' : ' disabled') + '>떼기 ✕</button></span>';
+    '<button class="red" data-stkact="off"' + (ex ? '' : ' disabled') + '>떼기 ✕</button></span>';
 }
 function stkSelHTML() {
   return stkSelNow() ? '<div class="stksel">' + stkSelBarInner() + '</div>'
@@ -1244,7 +1259,7 @@ function stkBindSelBar() {
 function stkAct(a) {
   const id = stkSel; if (!id) return;
   if (a === 'on') { if (stkOnTab(stkOf(id))) return; sTap(); stkPlace(id); stkAddNode(id); stkMarkSel(); stkSelSync(); return; }
-  if (!stkOnTab(stkOf(id))) return;
+  if (!stkOf(id)) return;   // v2.18: 반대 면에 붙어 있어도(지금 보이는 몸 뒤에 그려진 스티커) 고르면 크기·회전·떼기를 할 수 있다
   sTap();
   if (a === 'small') { stkScale(id, 1 / 1.25); stkApplyStyle(id); }
   else if (a === 'big') { stkScale(id, 1.25); stkApplyStyle(id); }
@@ -1778,13 +1793,15 @@ function yardFollow() {
     if (a.bsk) return;   // 홈 무대에서는 몸 안 레이어가 대신 그린다
     const ft = yardFeet(a), z = yardDepth(a.y) * a.zoom / (a.s0 || 1), zA = 100 + Math.round(a.y * 2);
     // 캐릭터와 똑같은 좌표계: 발끝 기준으로 같이 옮겨지고, 방향이 바뀌면 스티커 그림도 같이 뒤집힌다
-    const tf = 'translate(-50%,-50%) scale(' + (a.dir < 0 ? -z : z).toFixed(3) + ',' + z.toFixed(3) + ')';
     for (let i = 0; i < L.length; i++) {
       const it = L[i];
-      // 지금 보이는 면과 같은 쪽 스티커는 캐릭터 앞, 반대쪽은 캐릭터 뒤에 그린다
+      // 지금 보이는 면과 같은 쪽 스티커는 캐릭터 앞, 반대쪽은 캐릭터 뒤 + 좌우 대칭(1-u)으로 그린다
       // (투명 PNG라 뒤돌았을 때 얼굴 스티커는 몸통에 가려지고, 모자 끝은 자연스럽게 보인다)
+      // v2.18: 편집(꾸미기) 중에도 앞모습/뒷모습 탭을 바꾸면 같은 규칙으로 보여 준다
+      const mir = !!zm && (stkSideOf(it.k) === 'back') !== !!a.back;
       const zz = zm ? String(stkEditZOf(it.k, zm, a)) : String(((it.k.side === 'back') === a.back) ? zA + 1 : zA - 1);
-      it.el.style.left = ((ft.x + a.dir * it.dx * z) / sw * 100).toFixed(2) + '%';
+      const tf = 'translate(-50%,-50%) scale(' + ((a.dir < 0) !== mir ? -z : z).toFixed(3) + ',' + z.toFixed(3) + ')';
+      it.el.style.left = ((ft.x + (mir ? -1 : 1) * a.dir * it.dx * z) / sw * 100).toFixed(2) + '%';
       it.el.style.top = ((ft.y + it.dy * z) / sh * 100).toFixed(2) + '%';
       if (it.el.__tf !== tf) { it.el.style.transform = tf; it.el.__tf = tf; it.el.style.setProperty('--zr', z.toFixed(3)); }
       if (it.el.__zz !== zz) { it.el.style.zIndex = zz; it.el.__zz = zz; }
@@ -1848,7 +1865,9 @@ function yardAdopt(k, livePos) {
   const ft = yardFeet(a), hf = (R && R.hf && R.hf[a.key]) || yardHomeFeet(a);
   const px = k.x / 100 * sw, py = k.y / 100 * sh;
   const rsw = (R && R.sw) || sw, rsh = (R && R.sh) || sh;
-  k.x = (hf.x + (px - ft.x) / zr) / rsw * 100;
+  // v2.18: 지금 보는 면과 반대 면에 붙은 스티커는 화면에 좌우 대칭(1-u)으로 보이므로, 저장 좌표(붙인 면 기준)로 되돌릴 때도 대칭시킨다
+  const mir = yard.edit && an === yardEditChar && (stkSideOf(k) === 'back') !== (yardEditSide === 'back');
+  k.x = (hf.x + (mir ? -1 : 1) * (px - ft.x) / zr) / rsw * 100;
   k.y = (hf.y + (py - ft.y) / zr) / rsh * 100;
   save();
 }
@@ -1952,27 +1971,35 @@ function miniTryBind() {
 }
 function miniStkSync(page, tryIt) {
   const mainL = document.getElementById('miniStkMain'), subL = document.getElementById('miniStkSub'), bgL = document.getElementById('miniBgStk'), tryL = document.getElementById('miniTryLayer');
+  const mainB = document.getElementById('miniStkMainBack'), subB = document.getElementById('miniStkSubBack');
   const sc = document.querySelector('.scene.mini');
   if (!mainL || !subL || !bgL || !sc) return;
   const g = yard.geo;
-  const html = { main: '', sub: '', bg: '' };
+  const html = { main: '', sub: '', bg: '', mainBack: '', subBack: '' };
   const put = (id, k, norm, isPrev) => {
     const an = norm.anchor, r = k ? (k.r || 0) : 0;
     let style;
     if (an === 'bg') {
       style = 'left:' + norm.x.toFixed(1) + '%;top:' + norm.y.toFixed(1) + '%;width:' + norm.w.toFixed(1) + '%;transform:translate(-50%,-50%)';
-    } else {
-      const box = (an === 'sub' ? subL : mainL).parentElement;
-      const bw = (box && box.clientWidth) || 0;
-      style = 'left:' + (norm.u * 100).toFixed(2) + '%;top:' + (norm.v * 100).toFixed(2) + '%;width:' + Math.max(8, norm.rw * bw).toFixed(1) + 'px;transform:translate(-50%,-50%)';
+      html.bg += miniStkNode(id, r, an, isPrev, style);
+      return;
     }
-    html[an] += miniStkNode(id, r, an, isPrev, style);
+    const box = (an === 'sub' ? subL : mainL).parentElement;
+    const bw = (box && box.clientWidth) || 0;
+    // v2.18: 미리보기 캐릭터는 정면을 보므로, 뒷모습에 붙인 스티커는 좌우 대칭(1-u)·그림 반전해 몸 뒤 레이어에 그린다
+    const backSide = stkSideOf(k) === 'back';
+    const u = backSide ? 1 - norm.u : norm.u;
+    style = 'left:' + (u * 100).toFixed(2) + '%;top:' + (norm.v * 100).toFixed(2) + '%;width:' + Math.max(8, norm.rw * bw).toFixed(1) + 'px;transform:translate(-50%,-50%)' + (backSide ? ' scaleX(-1)' : '');
+    if (backSide) html[an + 'Back'] += miniStkNode(id, r, an, isPrev, style);
+    else html[an] += miniStkNode(id, r, an, isPrev, style);
   };
   stkList().filter(k => k.page === page).forEach(k => put(k.id, k, stkNormOf(k), false));
   // 붙여 둔 스티커 층은 내용이 바뀔 때만 다시 그린다 (같은 내용이면 그대로 두어 깜빡이지 않게)
   if (mainL.__h !== html.main) { mainL.innerHTML = html.main; mainL.__h = html.main; }
   if (subL.__h !== html.sub) { subL.innerHTML = html.sub; subL.__h = html.sub; }
   if (bgL.__h !== html.bg) { bgL.innerHTML = html.bg; bgL.__h = html.bg; }
+  if (mainB && mainB.__h !== html.mainBack) { mainB.innerHTML = html.mainBack; mainB.__h = html.mainBack; }
+  if (subB && subB.__h !== html.subBack) { subB.innerHTML = html.subBack; subB.__h = html.subBack; }
   if (!tryL) return;
   if (tryIt && !stkOf(tryIt.id)) {
     const an = stkAnchorBySlot(tryIt.id);
@@ -2142,8 +2169,8 @@ function shop() {
   const pvPg = tryBgOn ? tryBg : stkPage;
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
     '<div class="scene mini pg' + pvPg + '">' + bgArtHTML(pvPg) + '<div class="mini-bg-stk" id="miniBgStk"></div>' +
-    '<div class="mini-chars"><div class="mini-char-box main"><span class="mini-char">' + A.capy({ mood: 'happy' }) + '</span><div class="mini-stk-layer" id="miniStkMain"></div></div>' +
-    '<div class="mini-char-box sub"><span class="mini-char">' + A.axo({ cheer: true }) + '</span><div class="mini-stk-layer" id="miniStkSub"></div></div></div>' +
+    '<div class="mini-chars"><div class="mini-char-box main"><div class="mini-stk-layer back" id="miniStkMainBack"></div><span class="mini-char">' + A.capy({ mood: 'happy' }) + '</span><div class="mini-stk-layer" id="miniStkMain"></div></div>' +
+    '<div class="mini-char-box sub"><div class="mini-stk-layer back" id="miniStkSubBack"></div><span class="mini-char">' + A.axo({ cheer: true }) + '</span><div class="mini-stk-layer" id="miniStkSub"></div></div></div>' +
     '<div class="mini-try-layer" id="miniTryLayer"></div><div class="pool"></div></div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +

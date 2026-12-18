@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=51">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=51">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=51">
+<link rel="manifest" href="manifest.webmanifest?v=52">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=52">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=52">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -241,9 +241,10 @@ button:active{transform:translateY(2px) scale(.95)}
 .mini-char-box{position:relative;flex:0 0 auto}
 .mini-char-box.main{width:calc(var(--mfy) * .56)}
 .mini-char-box.sub{width:calc(var(--mfy) * .42);margin-bottom:2px}
-.mini-char{display:block;line-height:0}
+.mini-char{display:block;line-height:0;position:relative;z-index:1}
 .mini-char-box svg{display:block;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.14))}
 .mini-stk-layer{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:visible}
+.mini-stk-layer.back{z-index:0}  /* 뒷모습에 붙인 스티커는 캐릭터 몸 뒤에 그린다 */
 .mini-bg-stk{position:absolute;inset:0;pointer-events:none;z-index:4}
 .mini-try-layer{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:visible}
 .scene.mini .stk .stkmv{animation:none}
@@ -325,7 +326,7 @@ button:active{transform:translateY(2px) scale(.95)}
 .stkbtn{width:100%;min-height:46px;font-size:17px;padding:8px 16px;border-radius:16px;background:#ffeef3;color:var(--ink);box-shadow:0 3px 0 var(--line);font-family:Jua,sans-serif}
 .scene.editing .chars .capy,.scene.editing .chars .axo{animation:none}
 .scene.editing .stk .stkmv{animation:none}
-.scene.editing .chars{opacity:.98;pointer-events:none}
+.scene.editing .chars{pointer-events:none}
 .scene.editing .bubble{pointer-events:none}
 /* 꾸미기 중에는 위쪽 정보 막대가 스티커 끌기를 가리지 않게 (설정 버튼만 누를 수 있게) */
 .scene.editing .stats{pointer-events:none}
@@ -505,10 +506,10 @@ body.hasdock .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=51"></script>
-<script src="art.js?v=51"></script>
-<script src="bgart.js?v=51"></script>
-<script src="app.js?v=51"></script>
+<script src="engine.js?v=52"></script>
+<script src="art.js?v=52"></script>
+<script src="bgart.js?v=52"></script>
+<script src="app.js?v=52"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';
