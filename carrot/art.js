@@ -11,6 +11,7 @@
   };
   const heart = (x, y, s, fill) => '<path d="M' + x + ' ' + (y + s * .9) + ' C' + (x - s * 1.4) + ' ' + (y - s * .1) + ' ' + (x - s * .7) + ' ' + (y - s) + ' ' + x + ' ' + (y - s * .35) + ' C' + (x + s * .7) + ' ' + (y - s) + ' ' + (x + s * 1.4) + ' ' + (y - s * .1) + ' ' + x + ' ' + (y + s * .9) + 'z" fill="' + fill + '"/>';
   const carrotPath = (tx, ty, sc, rot) => '<g transform="translate(' + tx + ' ' + ty + ') rotate(' + (rot || 0) + ') scale(' + sc + ')"><path d="M22 8 q-4 -8 -2 -10 q5 2 4 9 q4 -6 8 -4 q-2 5 -8 7z" fill="#5cbf6a"/><path d="M14 10 q10 -6 16 2 q2 6 -4 10 l-18 18 q-4 2 -3 -2z" fill="#ff8a3d" stroke="#d9631a" stroke-width="2" stroke-linejoin="round"/><path d="M14 18 l5 2 M10 25 l4 1.5 M19 13 l4 2" stroke="#d9631a" stroke-width="1.6" stroke-linecap="round"/></g>';
+  const strawberry = (x, y, s) => '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')">' + '<path d="M0 -12 C-10 -16 -17 -8 -15 0 C-13 9 -5 15 0 18 C5 15 13 9 15 0 C17 -8 10 -16 0 -12 Z" fill="#ff5c6c" stroke="#d63a4c" stroke-width="1.8" stroke-linejoin="round"/>' + '<path d="M-10 -13 L0 -7 L10 -13 L5 -18 L0 -11 L-5 -18 Z" fill="#5cbf6a" stroke="#3a8c46" stroke-width="1.4" stroke-linejoin="round"/>' + '<circle cx="-5" cy="1" r="1.4" fill="#ffe27a"/><circle cx="4" cy="4" r="1.4" fill="#ffe27a"/><circle cx="0" cy="10" r="1.4" fill="#ffe27a"/><circle cx="6" cy="-3" r="1.3" fill="#ffe27a"/><circle cx="-7" cy="-4" r="1.2" fill="#ffe27a"/>' + '</g>';
 
   // 부위: head 머리, face 얼굴, neck 목, back 등(몸 뒤), hand 손에 들기, bg 마당
   // 머리 아이템 좌표는 예전 콩이 머리(중심 60,68 · 반지름 42) 기준으로 그려 두고,
@@ -67,7 +68,28 @@
     balloon: '<path d="M50 84 q-14 -26 -16 -50" stroke="#999" stroke-width="1.4" fill="none"/><ellipse cx="33" cy="22" rx="13" ry="16" fill="#ff5c8a"/><ellipse cx="28" cy="16" rx="4" ry="6" fill="#fff6"/><path d="M30 38 l3 5 l3 -5z" fill="#ff5c8a"/>',
     iceCream: '<path d="M39 86 l7 25 l7 -25z" fill="#e0a96d" stroke="#b9824a" stroke-width="2" stroke-linejoin="round"/><circle cx="46" cy="82" r="10" fill="#ffb3c7"/><circle cx="46" cy="70" r="8" fill="#8fd3ff"/><circle cx="49" cy="62" r="3" fill="#e8483b"/>',
     wand: '<path d="M53 90 L38 60" stroke="#7b5cd6" stroke-width="5" stroke-linecap="round"/>' + star(35, 53, 10, '#ffd23f') + '<circle cx="47" cy="47" r="2.2" fill="#fff"/><circle cx="25" cy="65" r="2.2" fill="#fff"/>',
-    bananaBunch: '<g filter="drop-shadow(0 0 3px #ffd23f)">' + carrotPath(22, 58, .95, -14) + carrotPath(32, 55, .95, 2) + carrotPath(42, 59, .9, 18) + '</g><path d="M26 86 q12 7 24 0" stroke="#ffd23f" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    bananaBunch: '<g filter="drop-shadow(0 0 3px #ffd23f)">' + carrotPath(22, 58, .95, -14) + carrotPath(32, 55, .95, 2) + carrotPath(42, 59, .9, 18) + '</g><path d="M26 86 q12 7 24 0" stroke="#ffd23f" stroke-width="4" fill="none" stroke-linecap="round"/>',
+    // ---------- v2.20 새 스티커 6종 ----------
+    tiara: '<path d="M40 38 Q50 33 52 28 L56 16 Q60 22 64 10 Q68 22 72 16 L76 28 Q78 33 88 38 Q64 46 40 38 Z" fill="#ffe27a" stroke="#d9a400" stroke-width="2" stroke-linejoin="round"/><path d="M44 38 Q64 44 84 38" stroke="#ffb3d1" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="64" cy="12" r="5" fill="#ff8fb1" stroke="#d95c8a" stroke-width="1.6"/><circle cx="56" cy="24" r="3.2" fill="#8fd3ff" stroke="#4aa8d8" stroke-width="1.2"/><circle cx="72" cy="24" r="3.2" fill="#8fd3ff" stroke="#4aa8d8" stroke-width="1.2"/><circle cx="64" cy="38" r="3.2" fill="#ff8fb1"/><circle cx="48" cy="36" r="2.4" fill="#c7a6ff"/><circle cx="80" cy="36" r="2.4" fill="#c7a6ff"/>' + star(36, 26, 4, '#fff7c8') + star(92, 26, 4, '#fff7c8'),
+    catEars: '<path d="M34 38 L40 8 L62 26 Z" fill="#ffc4d8" stroke="#d97ba0" stroke-width="2.2" stroke-linejoin="round"/><path d="M39 33 L42 16 L54 26 Z" fill="#ffe6f0"/><path d="M94 38 L88 8 L66 26 Z" fill="#ffc4d8" stroke="#d97ba0" stroke-width="2.2" stroke-linejoin="round"/><path d="M89 33 L86 16 L74 26 Z" fill="#ffe6f0"/><path d="M40 38 Q64 46 88 38" stroke="#d97ba0" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="64" cy="40" r="3.4" fill="#ff8fb1" stroke="#d95c8a" stroke-width="1.2"/>',
+    magicwand: '<path d="M52 96 L42 68" stroke="#ff8fc0" stroke-width="5.5" stroke-linecap="round"/><path d="M52 96 L42 68" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2 6"/>' + star(38, 54, 12.5, '#ffe27a') + heart(38, 55, 4.8, '#ff6fa5') + '<circle cx="25" cy="42" r="2.2" fill="#fff"/><circle cx="52" cy="44" r="2" fill="#8fd3ff"/><circle cx="22" cy="66" r="2" fill="#ffb3d6"/>',
+    cottonCandy: '<path d="M46 78 L38 112 L54 112 Z" fill="#f6e7cf" stroke="#c9a97a" stroke-width="2" stroke-linejoin="round"/><path d="M45 84 L51 108 M49 82 L43 108" stroke="#d8b88a" stroke-width="1.4"/><circle cx="44" cy="68" r="12" fill="#ffc8e4"/><circle cx="31" cy="60" r="11" fill="#ffd6ec"/><circle cx="57" cy="58" r="12" fill="#ffb8da"/><circle cx="39" cy="48" r="12" fill="#ffd6ec"/><circle cx="53" cy="46" r="10" fill="#ffc8e4"/><circle cx="45" cy="38" r="9" fill="#ffe3f1"/><circle cx="34" cy="54" r="3" fill="#fff" opacity=".8"/><circle cx="52" cy="50" r="2.5" fill="#fff" opacity=".8"/>',
+    fairyWings: '<g opacity=".95">' +
+      '<path d="M84 70 C62 42 26 32 8 52 C-6 70 8 92 36 97 C58 101 74 86 84 78 Z" fill="#d9f1ff" stroke="#8cc6f2" stroke-width="2"/>' +
+      '<path d="M84 82 C66 86 40 94 34 114 C28 133 48 142 64 129 C77 119 82 98 84 88 Z" fill="#ffe0f0" stroke="#f2a0c8" stroke-width="2"/>' +
+      '<path d="M116 70 C138 42 174 32 192 52 C206 70 192 92 164 97 C142 101 126 86 116 78 Z" fill="#d9f1ff" stroke="#8cc6f2" stroke-width="2"/>' +
+      '<path d="M116 82 C134 86 160 94 166 114 C172 133 152 142 136 129 C123 119 118 98 116 88 Z" fill="#ffe0f0" stroke="#f2a0c8" stroke-width="2"/>' +
+      '<circle cx="42" cy="62" r="5" fill="#fff" opacity=".75"/><circle cx="58" cy="74" r="3" fill="#fff" opacity=".75"/><circle cx="52" cy="104" r="4" fill="#fff" opacity=".75"/>' +
+      '<circle cx="158" cy="62" r="5" fill="#fff" opacity=".75"/><circle cx="142" cy="74" r="3" fill="#fff" opacity=".75"/><circle cx="148" cy="104" r="4" fill="#fff" opacity=".75"/>' +
+      star(20, 44, 5.5, '#fff3a0') + star(180, 44, 5.5, '#fff3a0') + star(76, 46, 3.5, '#ffd6ec') + star(124, 46, 3.5, '#ffd6ec') +
+      '</g>',
+    berryCake: '<ellipse cx="100" cy="148" rx="46" ry="9" fill="#00000014"/><ellipse cx="100" cy="142" rx="44" ry="9" fill="#ffffff" stroke="#e3d2e8" stroke-width="2"/>' +
+      '<rect x="66" y="98" width="68" height="44" rx="7" fill="#ffe9c2" stroke="#e0b274" stroke-width="2"/>' +
+      '<rect x="66" y="108" width="68" height="8" fill="#ffb3c9"/><rect x="66" y="124" width="68" height="8" fill="#ffb3c9"/>' +
+      '<rect x="66" y="88" width="68" height="14" rx="7" fill="#fffaf3" stroke="#f0c6d6" stroke-width="2"/>' +
+      '<circle cx="78" cy="86" r="9" fill="#fffaf3" stroke="#f0c6d6" stroke-width="2"/><circle cx="100" cy="82" r="10" fill="#fffaf3" stroke="#f0c6d6" stroke-width="2"/><circle cx="122" cy="86" r="9" fill="#fffaf3" stroke="#f0c6d6" stroke-width="2"/>' +
+      '<circle cx="73" cy="100" r="5" fill="#fffaf3" stroke="#f0c6d6" stroke-width="1.6"/><circle cx="100" cy="103" r="6" fill="#fffaf3" stroke="#f0c6d6" stroke-width="1.6"/><circle cx="127" cy="100" r="5" fill="#fffaf3" stroke="#f0c6d6" stroke-width="1.6"/>' +
+      strawberry(77, 68, 0.8) + strawberry(123, 68, 0.8) + strawberry(100, 62, 1.15)
   };
   // 머리 아이템을 새 콩이 머리에 맞추는 변환 (예전 머리중심 60,68 -> 104,62, 1.15배)
   const SLOT_TF = { head: 'translate(31 -11.7) scale(1.22)' };
@@ -164,17 +186,23 @@
     { id: 'pencil', slot: 'hand', name: '연필', price: 18 },
     { id: 'duck', slot: 'bg', name: '노란 병아리', price: 20 },
     { id: 'bowtie', slot: 'neck', name: '나비넥타이', price: 20 },
+    { id: 'catEars', slot: 'head', name: '고양이 귀', price: 20 },
     { id: 'yuzu', slot: 'head', name: '귤 머리핀', price: 25 },
     { id: 'glasses', slot: 'face', name: '동그란 안경', price: 25 },
+    { id: 'cottonCandy', slot: 'hand', name: '솜사탕', price: 25 },
     { id: 'flower', slot: 'head', name: '꽃 화관', price: 30 },
     { id: 'bell', slot: 'neck', name: '방울 목걸이', price: 30 },
+    { id: 'magicwand', slot: 'hand', name: '반짝 요술봉', price: 30 },
     { id: 'towel', slot: 'head', name: '꽃무늬 머릿수건', price: 35 },
     { id: 'yuzuBath', slot: 'bg', name: '당근 밭', price: 35 },
     { id: 'balloon', slot: 'hand', name: '분홍 풍선', price: 35 },
+    { id: 'tiara', slot: 'head', name: '티아라 왕관', price: 35 },
     { id: 'mustache', slot: 'face', name: '멋쟁이 콧수염', price: 40 },
     { id: 'party', slot: 'head', name: '고깔모자', price: 40 },
+    { id: 'berryCake', slot: 'bg', name: '딸기케이크', price: 40 },
     { id: 'scarf', slot: 'neck', name: '빨간 목도리', price: 45 },
     { id: 'iceCream', slot: 'hand', name: '아이스크림', price: 45 },
+    { id: 'fairyWings', slot: 'back', name: '요정 날개', price: 45 },
     { id: 'sunglasses', slot: 'face', name: '선글라스', price: 50 },
     { id: 'bunny', slot: 'head', name: '토끼 귀 머리띠', price: 50 },
     { id: 'backpack', slot: 'back', name: '책가방', price: 55 },

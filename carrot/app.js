@@ -5,16 +5,18 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.19.1';
+const APP_VER = 'v2.20';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
-// 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2·3·4번은 꾸미기 가게에서 당근으로 산다
+// 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2~6번은 꾸미기 가게에서 당근으로 산다
 const STK_PAGES = [
   { name: '🥕 당근밭', title: '당근밭', emoji: '🥕', price: 0 },
   { name: '🍓 딸기 소풍', title: '딸기 소풍', emoji: '🍓', price: 15 },
   { name: '🌈 무지개 구름', title: '무지개 구름', emoji: '🌈', price: 25 },
-  { name: '🏴‍☠️ 해적선', title: '해적선', emoji: '🏴‍☠️', price: 30 }
+  { name: '🏴‍☠️ 해적선', title: '해적선', emoji: '🏴‍☠️', price: 30 },
+  { name: '🏰 마법의 성', title: '마법의 성', emoji: '🏰', price: 35 },
+  { name: '🎡 놀이공원', title: '놀이공원', emoji: '🎡', price: 40 }
 ];
 // 고른 꾸미기 배경의 SVG 풍경(bgart.js)을 무대 맨 뒤에 깔아 둔다
 function bgArtHTML(pg) { const a = window.BGArt; return '<div class="scenebg" aria-hidden="true">' + ((a && a[pg]) || '') + '</div>'; }
@@ -33,7 +35,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 // ---------- 저장 ----------
 function fresh() {
   return { v: 1, name: '', created: today(), settings: { perDay: 10, sound: true, bgmVol: 0.25, sfxVol: 0.55, bgmPrev: 0.55 }, bananas: 0, streak: { count: 0, last: '', bonus: [] },
-    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '8908', items: { owned: [], stickers: [], equip: {}, stk: 2 }, diagDone: false };
+    stages: {}, reviews: [], log: [], sessions: [], checks: [], pin: '8908', items: { owned: [], stickers: [], equip: {}, stk: 2 }, diagDone: false,
+    luckyChestDate: '', reviewBonusDate: '' };
 }
 let mem = null;
 function load() {
@@ -432,7 +435,8 @@ function finishDiag() {
 function startSession(type, list, stageId) {
   // v2.17: 이미 익힌 단계(stageId)를 복습으로 풀 때는 보상(바나나/당근·연속 출석)을 주지 않는다
   const noReward = type === 'practice' && !!stageId && !!(S.stages && S.stages[stageId] && S.stages[stageId].mastered === true);
-  session = { type, kind0: type, origN: list.length, list, idx: 0, n: list.length, results: [], retry: [], earned: 0, stageId, unlocked: [], noReward };
+  session = { type, kind0: type, origN: list.length, list, idx: 0, n: list.length, results: [], retry: [], earned: 0, stageId, unlocked: [], noReward,
+    combo: 0, comboBest: 0, comboGain: 0, comboBadge: '' };
   session.p = list[0];
   go('play');
 }
@@ -634,6 +638,21 @@ function response() {
   return { v: num(F[0].v) };
 }
 function empty() { return fieldsState.list.every(f => f.v === ''); }
+// 🔥 연속 정답 콤보: 한 세션에서 3·5·8·12연속을 채우면 그 자리에서 보너스 당근을 준다 (복습 noReward·다시 도전은 제외)
+const COMBO_TIERS = [{ n: 3, b: 1 }, { n: 5, b: 2 }, { n: 8, b: 3 }, { n: 12, b: 5 }];
+function comboHit() {
+  const s = session; if (!s) return;
+  s.comboBadge = '';
+  if (s.noReward || s.type === 'retry' || s.type === 'weekly' || s.type === 'diag') return;
+  s.combo = (s.combo || 0) + 1;
+  if (s.combo > (s.comboBest || 0)) s.comboBest = s.combo;
+  const t = COMBO_TIERS.find(x => x.n === s.combo);
+  if (t) {
+    S.bananas += t.b; s.earned += t.b; s.comboGain = (s.comboGain || 0) + t.b;
+    s.comboBadge = '🔥 ' + s.combo + '연속 +' + t.b;
+    setTimeout(() => confetti(10), 60);
+  }
+}
 function submit() {
   const s = session, p = s.p;
   if (document.querySelector('.fbin')) return; // 피드백이 떠 있는 동안 다시 채점하지 않는다
@@ -657,8 +676,12 @@ function submit() {
     else if (!ok) addReview(p);
   } else if (s.type === 'weekly' && !ok) addReview(p);
   if (s.type === 'weekly') { if (ok) { S.bananas++; s.earned++; } save(); return next(); }
-  if (ok) { if (s.type !== 'retry' && !s.noReward) { S.bananas++; s.earned++; } save(); sGood(); if (!s.noReward) flyBanana(); showGood(); }
-  else { if (s.type !== 'retry' && s.retry.length < 3) s.retry.push(stripReview(p)); save(); sBad(); showBad(p, tag); }
+  if (ok) {
+    if (s.type !== 'retry' && !s.noReward) { S.bananas++; s.earned++; }
+    comboHit();
+    save(); sGood(); if (!s.noReward) flyBanana(); showGood();
+  }
+  else { s.combo = 0; s.comboBadge = ''; if (s.type !== 'retry' && s.retry.length < 3) s.retry.push(stripReview(p)); save(); sBad(); showBad(p, tag); }
 }
 function stripReview(p) { const q = Object.assign({}, p); delete q.review; return q; }
 function checkMastery(id) {
@@ -693,7 +716,8 @@ let fbNextT = null, fbAdvance = null; // 피드백에서 다음 문제로 넘기
 function showGood() {
   // 밑에서 올라오는 팝업 시트 대신 키패드 자리에서 제자리로 (0.95초 뒤 저절로 다음 문제)
   const ch = (session && session.noReward) ? CHEERS_NO_REWARD : CHEERS;
-  const z = fbOpen('<div class="fbin good"><span class="fig">' + A.capy({ mood: 'happy' }) + '</span><div><div class="msg">⭕ 맞았어!</div><div class="sub">' + ch[Math.floor(Math.random() * ch.length)] + '</div></div></div>');
+  const badge = session && session.comboBadge ? '<span class="combo-badge">' + esc(session.comboBadge) + '</span>' : '';
+  const z = fbOpen('<div class="fbin good"><span class="fig">' + A.capy({ mood: 'happy' }) + '</span><div><div class="msg">⭕ 맞았어!' + badge + '</div><div class="sub">' + ch[Math.floor(Math.random() * ch.length)] + '</div></div></div>');
   const w = document.getElementById('work') || document.getElementById('qa'); if (w) w.classList.add('glow');
   const go2 = () => { if (!fbNextT) return; clearTimeout(fbNextT); fbNextT = null; fbAdvance = null; if (!document.querySelector('.fb')) next(); };
   // 확인 버튼을 누른 그 클릭이 키패드 영역까지 올라오므로, 새로 그린 카드에만 손가락을 받는다
@@ -749,8 +773,12 @@ function finishSession() {
     }
   }
   if (kind === 'weekly') S.checks.push({ date: today(), type: 'weekly', n: tot, acc: tot ? ok / tot : 0, avgSec: tot ? sec / tot : 0, focus: focusStage(), tags });
+  // 🔄 하루 1번 복습 보너스: 이미 익힌 단계(noReward)를 복습으로 끝내면 하루 첫 1회만 +3
+  let reviewBonus = 0;
+  if (kind === 'practice' && noReward && tot > 0 && S.reviewBonusDate !== today()) { S.reviewBonusDate = today(); S.bananas += 3; s.earned += 3; reviewBonus = 3; }
   save();
-  go('result', { kind, tot, ok, earned: s.earned, unlocked: s.unlocked, streakUp, streakBonus, noReward, avg: tot ? sec / tot : 0 });
+  go('result', { kind, tot, ok, earned: s.earned, unlocked: s.unlocked, streakUp, streakBonus, noReward, avg: tot ? sec / tot : 0, reviewBonus,
+    comboGain: s.comboGain || 0, comboBest: s.comboBest || 0, chest: kind === 'daily' && S.luckyChestDate !== today() });
 }
 function quitAsk() {
   if (document.querySelector('.fb')) return;
@@ -822,16 +850,34 @@ function result(o) {
   const f = E.STAGE[focusStage()];
   $app.innerHTML = '<div class="pad stack" style="padding-top:24px"><div class="center pop">' + A.capy({ mood: 'happy' }) + '</div>' +
     '<h2 class="center">' + (o.noReward ? '복습 완료!' : o.kind === 'weekly' ? '주간 점검 끝!' : '오늘 몫 완료!') + '</h2>' +
-    (o.noReward ? '<div class="card center" style="background:#eef7ff"><h3 style="margin:0">📚 이미 익힌 단계 복습 완료!</h3><p style="margin:6px 0 0">연습 모드라 당근 보상은 없어요.</p></div>' : '') +
-    '<div class="kpis"><div><b>' + o.ok + '/' + o.tot + '</b>맞힘</div><div><b>' + (o.earned || 0) + '</b>당근</div><div><b>' + S.streak.count + '일</b>연속</div></div>' +
+    (o.noReward ? '<div class="card center" style="background:#eef7ff"><h3 style="margin:0">📚 이미 익힌 단계 복습 완료!</h3><p style="margin:6px 0 0">' + (o.reviewBonus ? '🔄 오늘 첫 복습 보너스로 <b>당근 ' + o.reviewBonus + '개</b>를 받았어!' : '연습 모드라 당근 보상은 없어요. 하루 첫 복습 때는 보너스 +3!') + '</p></div>' : '') +
+    '<div class="kpis"><div><b>' + o.ok + '/' + o.tot + '</b>맞힘</div><div><b id="kpiEarn">' + (o.earned || 0) + '</b>당근</div><div><b>' + S.streak.count + '일</b>연속</div></div>' +
     (o.streakBonus ? '<div class="card center pop" style="background:linear-gradient(135deg,#fff3c4,#ffd6e7)"><h3 style="margin:0">🔥 ' + S.streak.count + '일 연속 달성!</h3><p style="margin:6px 0 0">연속 출석 보너스 <b>당근 ' + o.streakBonus + '개</b>를 받았어!</p></div>' : '') +
+    (o.reviewBonus ? '<div class="card center pop" style="background:linear-gradient(135deg,#e3f7ff,#e7e9ff)"><h3 style="margin:0">🔄 복습 보너스 +' + o.reviewBonus + '!</h3><p style="margin:6px 0 0">오늘 첫 복습을 마쳤어. 보너스 당근 <b>' + o.reviewBonus + '개</b>를 받았어!</p></div>' : '') +
+    (o.comboGain ? '<div class="card center" style="background:#fff6e0"><h3 style="margin:0">🔥 연속 정답 콤보 보너스 +' + o.comboGain + '!</h3><p style="margin:6px 0 0">최고 <b>' + o.comboBest + '연속</b>까지 맞혔어. 콤보로 당근 ' + o.comboGain + '개를 더 받았어!</p></div>' : '') +
+    (o.chest ? '<div class="card center lucky" id="luckyCard" style="background:linear-gradient(135deg,#ffe9f5,#efe3ff)"><h3 style="margin:0">🎁 오늘의 행운 상자</h3><p style="margin:6px 0 10px">오늘의 연산을 끝냈어! 상자를 열면 당근이 <b>5~15개</b> 나와.</p><button class="main" id="luckyBtn" type="button">🎁 행운 상자 열기</button></div>' : '') +
     (un.length ? '<div class="card center"><h3>새 단계 열림!</h3><p>' + un.map(esc).join(', ') + ' 익힘 완료. 보너스 당근 10개!</p></div>' : '') +
     (o.kind !== 'weekly' ? '<div class="card"><div class="muted">' + esc(f.name) + ' 익히기</div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="margin-top:4px"><b>' + masteryText(f.id) + '</b> · 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제를 맞히면 다음 단계가 열려요.</div></div>' : '') +
     '<p class="center">' + (o.noReward ? '익힌 단계를 다시 한 번 풀어 봤어! 아주 좋아.' : pct >= 90 ? '완벽에 가까워! 콩이가 당근 파티를 열었어.' : pct >= 70 ? '잘했어! 헷갈린 건 깡총이가 내일 다시 가져올게.' : '오늘도 끝까지 했다는 게 제일 멋져. 내일 또 하자!') + '</p>' +
     '<button class="main" id="h">홈으로</button></div>';
-  if (un.length || pct >= 90 || o.streakBonus) { sYay(); setTimeout(() => confetti(o.streakBonus ? 36 : 24), 300); }
+  if (un.length || pct >= 90 || o.streakBonus || o.reviewBonus) { sYay(); setTimeout(() => confetti(o.streakBonus ? 36 : 24), 300); }
   const gotSp = grantSpecials(); if (gotSp.length) setTimeout(() => celebrate(gotSp[0], '특별 선물을 받았어!'), 900);
+  const luckyBtn = document.getElementById('luckyBtn'); if (luckyBtn) luckyBtn.onclick = () => openLuckyChest(o);
   document.getElementById('h').onclick = () => go('home');
+}
+// 🎁 오늘의 행운 상자: 오늘의 연산을 마치면 하루 한 번 열어 당근 5~15개를 받는다
+function openLuckyChest(o) {
+  if (S.luckyChestDate === today()) return;
+  const amt = 5 + Math.floor(Math.random() * 11); // 5 ~ 15
+  S.luckyChestDate = today(); S.bananas += amt; save();
+  sTap(); sYay(); confetti(36);
+  if (o && typeof o.earned === 'number') o.earned += amt;
+  const card = document.getElementById('luckyCard');
+  if (card) {
+    card.classList.add('opened');
+    card.innerHTML = '<div class="lucky-gift pop">' + A.banana(64) + '</div><h3 style="margin:0">🎉 행운 상자 열림!</h3><p style="margin:6px 0 0">당근 <b>' + amt + '개</b>를 받았어!</p><div class="lucky-amt pop">+' + amt + '</div>';
+  }
+  const kpi = document.getElementById('kpiEarn'); if (kpi) { kpi.textContent = (o && o.earned) || amt; const box = kpi.parentElement; box.classList.remove('bump'); void box.offsetWidth; box.style.animation = 'bump .5s var(--spring)'; }
 }
 
 // ---------- 단계 지도 ----------
@@ -924,7 +970,7 @@ function stkList() {
     // 캐릭터 앞(front)에 그릴지 뒤(back)에 그릴지. 비어 있으면 부위로 정한다
     if (k.layer !== 'back' && k.layer !== 'front') k.layer = stkDefaultLayer(k.id);
     // 어느 마당(페이지)에 붙인 스티커인지. 예전 기록은 1페이지로 친다
-    if (k.page !== 1 && k.page !== 2) k.page = 0;
+    if ((k.page | 0) !== k.page || k.page < 0 || k.page >= STK_PAGES.length) k.page = 0; // 마당 번호(0부터) — 예전 기록·바뀐 마당 수에 맞게
     // 어느 면에 붙인 스티커인지. 예전 기록은 앞면으로 친다
     if (k.side !== 'back') k.side = 'front';
   });
