@@ -52,7 +52,7 @@ window.loadFrame=(id,src)=>{const {f}=W(id);return new Promise(res=>{const on=()
 window.hookErrors=(id)=>{const {w}=W(id);w.__errs=w.__errs||[];try{w.addEventListener('error',e=>w.__errs.push('error: '+(e.message||e.type)));w.addEventListener('unhandledrejection',e=>w.__errs.push('rej: '+(e.reason&&e.reason.message||e.reason)));}catch(e){}};
 function snapActor(d,an){
   const act=d.querySelector('.actor.'+an);if(!act)return null;
-  const abody=act.querySelector('.abody'), svg=act.querySelector('svg');
+  const abody=act.querySelector('.abody'), svg=act.querySelector('.abody > svg')||act.querySelector('svg');
   const sr=d.querySelector('.scene').getBoundingClientRect();
   const ar=abody.getBoundingClientRect();
   const stks=[...abody.querySelectorAll('.bstk .stk')].map(el=>{
@@ -79,7 +79,7 @@ window.quickSeed=(id,key,src)=>{
     let m=null, tries=0;
     f.src=src;
     while(tries<4000){ const d=f.contentDocument; const a=d&&d.querySelector('.actor.main');
-      if(a&&a.style.left&&/^41\.00%$/.test(a.style.left)){ m=measure(id); break; }
+      if(a&&a.style.left&&/^41(\.0+)?%$/.test(a.style.left)){ m=measure(id); break; }
       await sleep(3); tries++; }
     if(!m){ res(null); return; }
     const P=(an,u,v)=>{const a=m.actors[an];return [(a.u0+u*a.rw)*100,(a.v0+v*a.rh)*100];};
