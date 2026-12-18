@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.15.1';
+const APP_VER = 'v2.16';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -210,6 +210,40 @@ function buildWeekly() {
   return shuffle(qs);
 }
 
+// ---------- 하단 플로팅 독 ----------
+// 홈·단계 지도·꾸미기 가게에서만 보인다. 스티커 꾸미기·문제 풀이·설정·리포트에서는 숨겨 집중하게 한다.
+const DOCK_IC = {
+  home: '<svg viewBox="0 0 24 24"><path d="M4 11.2 12 4.5l8 6.7"/><path d="M6.2 9.6V19a1 1 0 0 0 1 1h3.3v-5h3v5h3.3a1 1 0 0 0 1-1V9.6"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><path d="M9 5 4 7v12l5-2 6 2 5-2V5l-5 2z"/><path d="M9 5v12M15 7v12"/></svg>',
+  deco: '<svg viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/></svg>',
+  shop: '<svg viewBox="0 0 24 24"><path d="M5 8.5h14l-1.1 10.6a1.5 1.5 0 0 1-1.5 1.4H7.6a1.5 1.5 0 0 1-1.5-1.4z"/><path d="M9 10V7.5a3 3 0 0 1 6 0V10"/></svg>'
+};
+function dockSet(tab) {
+  let d = document.getElementById('dock');
+  if (!tab) { if (d) d.hidden = true; document.body.classList.remove('hasdock'); return; }
+  if (!d) {
+    d = document.createElement('nav'); d.id = 'dock'; d.className = 'dock'; d.setAttribute('aria-label', '아래 메뉴');
+    document.body.appendChild(d);
+    d.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const k = b.dataset.tab; if (typeof sTap === 'function' && k !== 'daily') sTap();
+      if (k === 'home') go('home');
+      else if (k === 'map') go('map');
+      else if (k === 'daily') startSession('daily', buildDaily());
+      else if (k === 'deco') { if (document.getElementById('stkDone')) return; stkSel = null; stkEdit = true; go('home'); }
+      else if (k === 'shop') { shopTab = 'all'; tryId = ''; tryBg = -1; go('shop'); }
+    });
+  }
+  const done = dailyDone(), nw = shopNew();
+  const bt = (k, lab) => '<button type="button" data-tab="' + k + '"' + (tab === k ? ' class="on" aria-current="page"' : '') + '>' + DOCK_IC[k] + '<span>' + lab + '</span>' +
+    (k === 'shop' && nw ? '<i class="dot" aria-label="새 아이템">N</i>' : '') + '</button>';
+  d.innerHTML = bt('home', '홈') + bt('map', '지도') +
+    '<button type="button" data-tab="daily" class="dmain' + (done ? ' done' : '') + '" aria-label="' + (done ? '오늘의 연산 한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제 시작') + '">' +
+    '<span class="face"><img src="assets/dock-face.png" alt=""></span><span>' + (done ? '한 번 더' : '오늘의 연산') + '</span></button>' +
+    bt('deco', '꾸미기') + bt('shop', '가게');
+  d.hidden = false;
+  document.body.classList.add('hasdock');
+}
 // ---------- 화면 공통 ----------
 let session = null;
 function go(view, arg) {
@@ -217,7 +251,9 @@ function go(view, arg) {
   if (view !== 'play') session = null;
   if (view !== 'home') stkEdit = false;
   window.scrollTo(0, 0);
+  if (view !== 'home') dockSet(null);
   ({ home, onboard, map, shop, parent, settings, result, play })[view](arg);
+  if (view === 'map' || view === 'shop') dockSet(view);
   animateIn();
 }
 // 화면이 바뀔 때 살짝 튀어 오르며 나타나기
@@ -313,13 +349,11 @@ function home() {
     (stkEdit ? stkPanelHTML() : '<div class="menu">' +
     (S.gradeUp ? '<button class="goal" id="gup" style="background:#e9fbf5">🎒 <b>' + S.gradeUp + '학년이 된 걸 축하해!</b><span>새 단계가 열렸어. 축하 바나나 30개를 받았어! (눌러서 닫기)</span></button>' : '') +
     '<p class="muted center" style="margin:0">' + streakHint() + '</p>' +
-    '<button class="main" id="daily">' + (done ? '한 번 더 하기' : '오늘의 연산 ' + S.settings.perDay + '문제') + '<span class="done-badge">지금 단계: ' + esc(f.name) + '</span></button>' +
     '<div class="card" style="padding:10px 14px;display:grid;gap:5px"><div class="muted" style="display:flex;justify-content:space-between;gap:8px"><span>' + esc(f.name) + ' 익히기</span><span><b>' + masteryText(f.id) + '</b></span></div><div class="meter"><i style="width:' + Math.round(masteryProgress(f.id) * 100) + '%"></i></div><div class="muted" style="font-size:13px">서로 다른 날 14일 이상 풀고 최근 20문제 중 18문제를 맞히면 다음 단계가 열려요.</div></div>' +
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
-    '<button class="stkbtn" id="stkbtn" type="button">✨ 스티커 꾸미기</button>' +
-    '<div class="two"><button id="map">단계 지도</button><button id="shop">꾸미기 가게' + (shopNew() ? ' <span class="dot">N</span>' : '') + '</button></div>' +
     goalHTML() +
     '<p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>');
+  dockSet(stkEdit ? null : 'home');
   if (stkEdit) {
     stkBind(); stkBindPanel(); stkFixAnchors(); stkSyncAnim(); stkBindPageBar(); yardStart();
     document.getElementById('stkDone').onclick = () => { stkEdit = false; stkSel = null; save(); sYay(); go('home'); };
@@ -327,11 +361,7 @@ function home() {
     return;
   }
   stkFixAnchors(); stkSyncAnim(); stkBindPageBar(); yardStart();
-  document.getElementById('stkbtn').onclick = () => { stkEdit = true; stkSel = null; sTap(); home(); };
-  document.getElementById('daily').onclick = () => startSession('daily', buildDaily());
   if (wk) document.getElementById('weekly').onclick = () => startSession('weekly', buildWeekly());
-  document.getElementById('map').onclick = () => go('map');
-  document.getElementById('shop').onclick = () => { shopTab = 'all'; tryId = ''; tryBg = -1; go('shop'); };
   const gb = document.getElementById('goal'); if (gb) gb.onclick = () => { shopTab = 'all'; tryId = ''; tryBg = -1; go('shop'); };
   const gu = document.getElementById('gup'); if (gu) { setTimeout(() => confetti(20), 400); gu.onclick = () => { S.gradeUp = 0; save(); home(); }; }
 }
@@ -703,6 +733,7 @@ function result(o) {
 
 // ---------- 단계 지도 ----------
 function map() {
+  dockSet('map');
   const f = focusStage();
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">단계 지도</h2>' + bananaPill() + '</div>' +
     '<p class="pad muted" style="margin:0;padding-top:0">지금 ' + curGrade() + '학년 ' + semester() + '학기예요. 익힌 단계와 지금 단계는 눌러서 따로 연습할 수 있어요.</p>' +
@@ -1711,6 +1742,7 @@ function bgCardHTML(i) {
     '<span class="price">' + (cur ? '지금 배경 ✓' : mine ? '눌러서 바꾸기' : '🔒 ' + A.banana(16) + ' ' + p.price) + '</span></button>';
 }
 function shop() {
+  dockSet('shop');
   const got = grantSpecials();
   const own = S.items.owned, placed = stkPlaced();
   let tryIt = tryId ? A.SHOP.find(x => x.id === tryId) : null;
