@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = '12.25-당근학년이동PIN8908';
+const APP_VER = '12.26-당근학습리포트';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -46,7 +46,7 @@ if (!S.streak.bonus) S.streak.bonus = [];
 if (!(S.stkPages >= 1)) S.stkPages = 1;
 if (S.pageNew == null) S.pageNew = -1;
 if (!(S.stkPage >= 0 && S.stkPage <= 2)) S.stkPage = 0;
-// 12/17: 학년 기록 (처음엔 2026학년도 1학년, 어른용 화면에서 바꿀 수 있음)
+// 12/17: 학년 기록 (처음엔 2026학년도 1학년, 학습 리포트에서 바꿀 수 있음)
 if (!S.grade) { S.grade = { g: 1, sy: 2026 }; save(); }
 if (!S.lastGrade) { S.lastGrade = Math.max(1, Math.min(6, S.grade.g + (new Date().getMonth() >= 2 ? new Date().getFullYear() : new Date().getFullYear() - 1) - S.grade.sy)); save(); }
 // 12/18: 소리를 4단계 음량(끔 0 · 작게 .25 · 보통 .55 · 크게 1)으로 저장한다. 예전 설정(sound·BGM_KEY)을 옮긴다
@@ -68,7 +68,7 @@ function fixStageDays() {
   if (ch) save();
 }
 fixStageDays();
-// 12/18: 처음부터 어른용 학습 리포트를 8908로 잠가 둔다 (비어 있으면 8908, 리포트 안에서 바꿀 수 있음)
+// 12/18: 처음부터 학습 리포트를 8908로 잠가 둔다 (비어 있으면 8908, 리포트 안에서 바꿀 수 있음)
 if (!S.pin) { S.pin = '8908'; save(); }
 function save() { mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function st(id) { return S.stages[id] || (S.stages[id] = { hist: [], days: [], mastered: false, via: '', at: '' }); }
@@ -1224,7 +1224,7 @@ function celebrate(it, title, fresh) {
   if (sb) sb.onclick = () => { sTap(); stkPlace(it.id); closeFb(fb, () => { stkEdit = true; go('home'); }); };
 }
 
-// ---------- 어른용 학습 리포트 (PIN 잠금) ----------
+// ---------- 학습 리포트 (PIN 잠금) ----------
 let parentOpen = false;
 function parent() {
   if (!parentOpen) return pinGate();
@@ -1237,7 +1237,7 @@ function parent() {
   const wAcc = thisWeek.length ? Math.round(thisWeek.filter(l => l.ok).length / thisWeek.length * 100) : null;
   const days = []; for (let i = 13; i >= 0; i--) { const d = addDays(today(), -i), L = log.filter(l => l.d === d); days.push({ d, n: L.length, acc: L.length ? L.filter(l => l.ok).length / L.length : 0, sec: L.length ? L.reduce((a, l) => a + l.sec, 0) / L.length : 0 }); }
   const f = focusStage();
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">어른용 학습 리포트</h2>' + bgmBtn() + '</div><div class="pad stack" style="padding-top:0">' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">학습 리포트</h2>' + bgmBtn() + '</div><div class="pad stack" style="padding-top:0">' +
     '<div class="kpis"><div><b>' + S.streak.count + '일</b>연속 학습</div><div><b>' + (wAcc === null ? '-' : wAcc + '%') + '</b>최근 7일 정확도</div><div><b>' + thisWeek.length + '</b>최근 7일 문제</div></div>' +
     '<div class="card"><h3 style="margin-top:0">점검 추이 (진단·주간 점검)</h3>' + checkChart() + '<p class="muted">파란 선: 정확도, 노란 선: 한 문제 평균 시간(초). 주간 점검은 지난 점검 7일 뒤부터 홈에 나타나요.</p></div>' +
     '<div class="card"><h3 style="margin-top:0">최근 14일</h3><div class="bars">' + days.map(x => '<div class="bar-row"><span>' + x.d.slice(5).replace('-', '/') + '</span><span class="t"><i style="width:' + Math.round(x.acc * 100) + '%"></i></span><span>' + (x.n ? x.n + '문제' : '-') + '</span></div>').join('') + '</div><p class="muted">막대 길이는 그날 정확도예요.</p></div>' +
@@ -1293,7 +1293,7 @@ function settings() {
     '</div>' +
     '<div class="card stack"><h3 style="margin:0">기본 설정</h3>' +
       '<label>앱 안에서 부를 이름 <input id="sName" maxlength="10" value="' + esc(S.name) + '"></label>' +
-      '<p class="muted" style="margin:0">학년은 맨 아래 어른용 학습 리포트에서 바꿀 수 있어요.</p>' +
+      '<p class="muted" style="margin:0">학년은 맨 아래 학습 리포트에서 바꿀 수 있어요.</p>' +
       '<label>하루 문제 수 <select id="sN">' + [10, 15, 20].map(n => '<option' + (S.settings.perDay === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       '<button id="sSave">설정 저장</button>' +
     '</div>' +
@@ -1302,7 +1302,7 @@ function settings() {
       '<input type="file" id="bkFile" accept=".json,application/json" hidden><p class="muted" id="bkMsg" style="margin:0" aria-live="polite"></p>' +
       '<details><summary>글로 복사·붙여 넣기 (보조)</summary><p class="muted">파일을 쓸 수 없을 때만 써요. 아래 글을 복사해 다른 기기에 붙여 넣어도 돼요.</p><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button id="cp">복사</button><button id="imp">붙여 넣은 기록 불러오기</button></div></details>' +
     '</div>' +
-    '<button class="reportbtn" id="report" type="button">🔒 어른용 학습 리포트</button>' +
+    '<button class="reportbtn" id="report" type="button">🔒 학습 리포트</button>' +
     '<p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>';
   document.getElementById('back').onclick = () => go('home');
   document.getElementById('report').onclick = () => { sTap(); go('parent'); };
@@ -1378,8 +1378,8 @@ function checkChart() {
 function pinGate() {
   const setting = !S.pin; let v = '';
   // 화면은 처음 한 번만 그리고, 숫자를 누를 때는 점(.pin span)과 안내문만 바꾼다 (깜빡임 방지)
-  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">어른용 학습 리포트</h2>' + bgmBtn() + '</div><div class="pad center">' +
-    '<p>' + (setting ? '처음이에요. 어른용 학습 리포트를 잠글 숫자 4개를 정해 주세요.' : '어른 비밀번호 숫자 4개를 눌러 주세요.') + '</p>' +
+  $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0">학습 리포트</h2>' + bgmBtn() + '</div><div class="pad center">' +
+    '<p>' + (setting ? '처음이에요. 학습 리포트를 잠글 숫자 4개를 정해 주세요.' : '비밀번호 숫자 4개를 눌러 주세요.') + '</p>' +
     '<div class="pin">' + [0, 1, 2, 3].map(() => '<span></span>').join('') + '</div><p class="muted" id="pm"></p></div>' +
     '<div class="keys" style="margin-top:auto">' + [7, 8, 9, 'del', 4, 5, 6, 'c', 1, 2, 3, '', '', 0, '', ''].map(k => k === '' ? '<span></span>' : '<button data-k="' + k + '">' + (k === 'del' ? '⌫' : k === 'c' ? '취소' : k) + '</button>').join('') + '</div>';
   const dots = Array.prototype.slice.call(document.querySelectorAll('.pin span'));
