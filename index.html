@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=52">
-<link rel="icon" href="icons/icon-192.png?v=52">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=52">
+<link rel="manifest" href="manifest.webmanifest?v=53">
+<link rel="icon" href="icons/icon-192.png?v=53">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=53">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -47,25 +47,21 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .stack{display:grid;gap:12px}
 /* 홈 */
 .scene{position:relative;background:linear-gradient(var(--bg) 0 46%,var(--water2) 46%);border-radius:0 0 36px 36px;padding:12px 16px 0;overflow:hidden}
-.scene.pg1{background:linear-gradient(#e3f7d4 0 46%,#b9e58f 46%)}
-.scene.pg1 .pool{background:#7cc35a}
-.scene.pg1::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:
- radial-gradient(circle at 10% 82%,#ffd6e7 0 2.1%,transparent 2.4%),
- radial-gradient(circle at 18% 91%,#fff6a8 0 1.7%,transparent 2%),
- radial-gradient(circle at 84% 85%,#ffd6e7 0 2.1%,transparent 2.4%),
- radial-gradient(circle at 75% 93%,#fff6a8 0 1.7%,transparent 2%),
- radial-gradient(circle at 50% 10%,#fffdf2 0 5%,transparent 5.6%)}
-.scene.pg2{background:linear-gradient(#121a3f 0 46%,#243059 46%)}
-.scene.pg2 .pool{background:#3d4f8f}
+/* 꾸미기 배경 SVG 풍경: 무대 맨 뒤(z-index 0)에 깔고, 그림 위쪽 하늘은 같은 하늘색으로 이어 붙인다 */
+.scenebg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;border-radius:inherit}
+.scenebg svg{position:absolute;left:50%;bottom:0;display:block;width:100%;height:auto;transform:translateX(-50%);pointer-events:none}
+.scene.pg0{background:#fff4e6}
+.scene.pg1{background:#cdeaff}
+.scene.pg2{background:#3c4c7c}
 .scene.pg2 .stats>.jua{color:#fdf3dc}
-.scene.pg2::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:
- radial-gradient(circle at 12% 14%,#fff 0 1.3px,transparent 1.8px),
- radial-gradient(circle at 28% 7%,#ffe9a8 0 1.7px,transparent 2.2px),
- radial-gradient(circle at 44% 16%,#fff 0 1.1px,transparent 1.6px),
- radial-gradient(circle at 62% 9%,#ffe9a8 0 1.5px,transparent 2px),
- radial-gradient(circle at 78% 15%,#fff 0 1.3px,transparent 1.8px),
- radial-gradient(circle at 90% 7%,#fff 0 1.1px,transparent 1.6px),
- radial-gradient(circle at 50% 93%,#ffd23f 0 1.4%,transparent 1.7%)}
+.scene.pg0 .pool,.scene.pg1 .pool,.scene.pg2 .pool{display:none}
+@keyframes bgSteam{0%{transform:translateY(0) scale(1);opacity:.35}50%{transform:translateY(-8px) scale(1.04);opacity:.7}100%{transform:translateY(-16px) scale(1.08);opacity:.2}}
+.scenebg .steam-wisp{animation:bgSteam 4.2s ease-in-out infinite}
+.scenebg .steam-delay{animation-delay:1.8s}
+@keyframes bgTwinkle{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
+.scenebg .star-twinkle{transform-origin:center;transform-box:fill-box;animation:bgTwinkle 2.8s ease-in-out infinite}
+.scenebg .star-delay-1{animation-delay:.9s}
+.scenebg .star-delay-2{animation-delay:1.7s}
 /* 꾸미기 페이지 전환 (캐릭터를 가리지 않게 스티커판 바로 위에 둔다) */
 .pagebar{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 12px 6px}
 .pagebar button{border:0;background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line);border-radius:99px;min-height:34px;padding:3px 12px;font-family:Jua,sans-serif;font-size:15px;line-height:1.25}
@@ -389,9 +385,10 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=52"></script>
-<script src="art.js?v=52"></script>
-<script src="app.js?v=52"></script>
+<script src="engine.js?v=53"></script>
+<script src="art.js?v=53"></script>
+<script src="bgart.js?v=53"></script>
+<script src="app.js?v=53"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';

@@ -5,13 +5,15 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.13';
+const APP_VER = 'v2.14';
 // 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2·3번은 꾸미기 가게에서 바나나로 산다
 const STK_PAGES = [
   { name: '🏞️ 보리 온천', title: '보리 온천', emoji: '🏞️', price: 0 },
   { name: '🌸 피크닉', title: '피크닉', emoji: '🌸', price: 15 },
   { name: '✨ 별빛 캠핑', title: '별빛 캠핑', emoji: '✨', price: 25 }
 ];
+// 고른 꾸미기 배경의 SVG 풍경(bgart.js)을 무대 맨 뒤에 깔아 둔다
+function bgArtHTML(pg) { const a = window.BGArt; return '<div class="scenebg" aria-hidden="true">' + ((a && a[pg]) || '') + '</div>'; }
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -219,7 +221,7 @@ function go(view, arg) {
 function animateIn() {
   $app.classList.remove('enter'); void $app.offsetWidth; $app.classList.add('enter');
   document.querySelectorAll('.scene').forEach(sc => {
-    if (sc.querySelector('.bub')) return;
+    if (sc.querySelector('.bub') || sc.querySelector('.scenebg')) return;   // SVG 풍경 배경이 있는 무대는 그림 안의 김·별이 움직여서 옛 물방울·김을 더하지 않는다
     let h = '';
     for (let i = 0; i < 6; i++) h += '<i class="bub" style="left:' + (8 + i * 16 + Math.random() * 8) + '%;animation-delay:' + (i * .7).toFixed(1) + 's;width:' + (6 + i % 3 * 4) + 'px;height:' + (6 + i % 3 * 4) + 'px"></i>';
     for (let i = 0; i < 3; i++) h += '<i class="steam" style="left:' + (15 + i * 30) + '%;animation-delay:' + (i * 1.6) + 's"></i>';
@@ -298,7 +300,7 @@ function home() {
     wk ? '일주일 지났네! 주간 점검으로 얼마나 컸는지 볼까?' :
     dueReviews().length ? '어제 헷갈린 문제가 다시 놀러 왔어. 이번엔 맞힐 수 있어!' : '오늘도 ' + S.settings.perDay + '문제만 풀면 돼. 같이 가자!';
   $app.innerHTML = (stkEdit ? '<div class="top"><button class="x" id="stkBack" aria-label="닫기">←</button><h2 class="grow" style="margin:0;font-size:22px">스티커 꾸미기</h2><button class="main" id="stkDone" style="min-height:44px;font-size:18px;padding:6px 18px">완료</button></div>' : '') +
-    stkPageBarHTML() + '<div class="scene pg' + stkPage + (stkEdit ? ' editing' : '') + '"><div class="stats">' + streakPill() + '<span class="jua greet">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '<span class="topbtns">' + gearBtn() + '</span></div>' +
+    stkPageBarHTML() + '<div class="scene pg' + stkPage + (stkEdit ? ' editing' : '') + '">' + bgArtHTML(stkPage) + '<div class="stats">' + streakPill() + '<span class="jua greet">' + esc(S.name) + ', 안녕!</span>' + bananaPill() + '<span class="topbtns">' + gearBtn() + '</span></div>' +
     '<div class="bubble">' + esc(msg) + '</div>' +
     '<div class="chars yard">' +
     '<div class="actor main" data-act="main"><i class="ashadow"></i><div class="arig"><div class="abody">' + A.capy({ mood: done ? 'happy' : '' }) + '</div></div></div>' +
@@ -1471,7 +1473,7 @@ function shop() {
   const pvPg = tryBgOn ? tryBg : stkPage;
   const pvBoard = tryBgOn ? stkBoardHTML('', tryBg) : stkBoardHTML(stkPreview(tryIt));
   $app.innerHTML = '<div class="top"><button class="x" id="back" aria-label="뒤로">←</button><h2 style="margin:0" class="grow">꾸미기 가게</h2>' + bananaPill() + '</div>' +
-    '<div class="scene mini pg' + pvPg + '"><div class="chars"><span class="pop">' + A.capy({ mood: 'happy' }) + '</span>' + A.axo({ cheer: true }) + '</div><div class="pool"></div>' + pvBoard + '</div>' +
+    '<div class="scene mini pg' + pvPg + '">' + bgArtHTML(pvPg) + '<div class="chars"><span class="pop">' + A.capy({ mood: 'happy' }) + '</span>' + A.axo({ cheer: true }) + '</div><div class="pool"></div>' + pvBoard + '</div>' +
     '<div class="pad stack" style="padding-top:10px;padding-bottom:6px">' + tryBar +
     '<div class="dex"><span>꾸미기 도감 <b>' + have + '</b> / ' + total + '</span><span class="meter"><i style="width:' + Math.round(have / total * 100) + '%"></i></span></div>' +
     '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
