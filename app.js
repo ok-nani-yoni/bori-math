@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.16';
+const APP_VER = 'v2.16.1';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -227,7 +227,7 @@ function dockSet(tab) {
     d.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       const k = b.dataset.tab; if (typeof sTap === 'function' && k !== 'daily') sTap();
-      if (k === 'home') go('home');
+      if (k === 'home') { stkEdit = false; stkSel = null; go('home'); }
       else if (k === 'map') go('map');
       else if (k === 'daily') startSession('daily', buildDaily());
       else if (k === 'deco') { if (document.getElementById('stkDone')) return; stkSel = null; stkEdit = true; go('home'); }
@@ -244,6 +244,26 @@ function dockSet(tab) {
   d.hidden = false;
   document.body.classList.add('hasdock');
 }
+// ---------- 꾸미기 화면 한 화면 고정 ----------
+// 무대(.scene)는 크기·좌표를 그대로 두고 그림만 transform: scale로 줄인다. 스티커 자리(무대 %)와
+// 캐릭터 발끝 계산은 무대의 원래 크기(clientWidth·offsetLeft)로 하므로 줄여도 붙인 자리가 그대로이고,
+// 손가락 위치는 getBoundingClientRect 비율로 재서 줄어든 그림 위에서도 1:1로 맞는다.
+function stkFit() {
+  const stage = document.getElementById('stkStage'), sc = stage && stage.querySelector('.scene');
+  if (!stkEdit || !stage || !sc) return;
+  sc.style.transform = 'none';
+  const natH = sc.offsetHeight || 1, vh = window.innerHeight || 800;
+  const dock = document.getElementById('dock');
+  const dockSpace = dock && !dock.hidden ? vh - dock.getBoundingClientRect().top + 8 : 16;
+  const top = stage.getBoundingClientRect().top + (window.scrollY || 0);
+  // 아래 패널(캐릭터 막대·고른 스티커 막대·스티커함 한 줄)은 높이가 정해져 있으니, 남는 높이를 모두 무대에 준다
+  const pn = document.getElementById('stkpanel'), panelH = pn ? pn.offsetHeight : 300;
+  const f = clampN((vh - top - dockSpace - panelH - 6) / natH, .3, 1);
+  sc.style.transform = f < .999 ? 'scale(' + f.toFixed(4) + ')' : '';
+  stage.style.height = (natH * f).toFixed(1) + 'px';
+  stage.style.setProperty('--stkf', f.toFixed(4));
+}
+window.addEventListener('resize', () => { if (stkEdit) stkFit(); });
 // ---------- 화면 공통 ----------
 let session = null;
 function go(view, arg) {
@@ -251,7 +271,7 @@ function go(view, arg) {
   if (view !== 'play') session = null;
   if (view !== 'home') stkEdit = false;
   window.scrollTo(0, 0);
-  if (view !== 'home') dockSet(null);
+  if (view !== 'home') { dockSet(null); document.body.classList.remove('stkfix'); }
   ({ home, onboard, map, shop, parent, settings, result, play })[view](arg);
   if (view === 'map' || view === 'shop') dockSet(view);
   animateIn();
@@ -353,8 +373,11 @@ function home() {
     (wk ? '<button class="yel" id="weekly">주간 점검 (12문제)</button>' : '') +
     goalHTML() +
     '<p class="muted center" style="font-size:12px;margin:0">앱 버전 ' + APP_VER + '</p></div>');
-  dockSet(stkEdit ? null : 'home');
+  dockSet(stkEdit ? 'deco' : 'home');
+  document.body.classList.toggle('stkfix', !!stkEdit);
   if (stkEdit) {
+    { const sc = $app.querySelector('.scene'); if (sc && !sc.parentElement.classList.contains('stkstage')) { const w = document.createElement('div'); w.className = 'stkstage'; w.id = 'stkStage'; sc.before(w); w.appendChild(sc); } }
+    stkFit();
     stkBind(); stkBindPanel(); stkFixAnchors(); stkSyncAnim(); stkBindPageBar(); yardStart();
     document.getElementById('stkDone').onclick = () => { stkEdit = false; stkSel = null; save(); sYay(); go('home'); };
     document.getElementById('stkBack').onclick = () => { stkEdit = false; stkSel = null; go('home'); };
@@ -881,7 +904,7 @@ function stkPlace(id) {
   stkSel = id; save();
 }
 // 스티커판에서만 떼고 보유 목록(owned)에는 그대로 남긴다
-function stkUnstick(id) { const k = stkOf(id); S.items.stickers = stkList().filter(x => x !== k); if (stkSel === id) stkSel = null; save(); }
+function stkUnstick(id) { const k = stkOf(id); S.items.stickers = stkList().filter(x => x !== k); save(); }   // 고른 표시는 남겨 '붙이기'로 바로 다시 붙일 수 있게
 // ---------- 층: 캐릭터 뒤(back) · 캐릭터 앞(front) ----------
 // 배경 소품(bg)은 처음 붙여도 캐릭터를 가리지 않게 뒤층에서 시작한다
 function stkDefaultLayer(id) {
@@ -1072,8 +1095,12 @@ function stkBindEl(el, board) {
     const k = stkOf(el.dataset.stk); if (!k) return;
     e.preventDefault();
     if (stkSel !== k.id) { stkSel = k.id; stkMarkSel(); stkSelSync(); }
-    const r = board.getBoundingClientRect();
-    stkDrag = { id: k.id, r: r, ox: k.x - ((e.clientX - r.left) / r.width) * 100, oy: k.y - ((e.clientY - r.top) / r.height) * 100, el: el };
+    // 편집 모드에서는 캐릭터가 크게(scale) 보여서 화면의 스티커 자리와 저장된 자리(k.x·k.y, 마당 크기 기준)가 다르다.
+    // 손가락이 닿은 순간 '지금 보이는 자리'를 보드 기준 %로 잡아, 그 자리에서 손가락과 1:1로 따라오게 한다.
+    const r = board.getBoundingClientRect(), er = el.getBoundingClientRect();
+    const cx = (er.left + er.width / 2 - r.left) / r.width * 100, cy = (er.top + er.height / 2 - r.top) / r.height * 100;
+    k.x = cx; k.y = cy;
+    stkDrag = { id: k.id, r: r, ox: cx - ((e.clientX - r.left) / r.width) * 100, oy: cy - ((e.clientY - r.top) / r.height) * 100, el: el };
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
     el.classList.add('grab');
   });
@@ -1081,8 +1108,9 @@ function stkBindEl(el, board) {
     if (!stkDrag || stkDrag.id !== el.dataset.stk) return;
     e.preventDefault();
     const k = stkOf(stkDrag.id); if (!k) return;
-    k.x = clampN(((e.clientX - stkDrag.r.left) / stkDrag.r.width) * 100 + stkDrag.ox, -4, 104);
-    k.y = clampN(((e.clientY - stkDrag.r.top) / stkDrag.r.height) * 100 + stkDrag.oy, -4, 104);
+    const r = board.getBoundingClientRect(); stkDrag.r = r;
+    k.x = clampN(((e.clientX - r.left) / r.width) * 100 + stkDrag.ox, -4, 104);
+    k.y = clampN(((e.clientY - r.top) / r.height) * 100 + stkDrag.oy, -4, 104);
     el.style.left = k.x.toFixed(1) + '%'; el.style.top = k.y.toFixed(1) + '%';
   });
   const end = () => {
@@ -1103,31 +1131,35 @@ function stkBind() {
   stkBindUnstick();
 }
 // 지금 고른 스티커 (보드에 붙어 있을 때만)
+// 지금 고른 스티커 (스티커함에 있는 것 — 붙어 있지 않아도 '붙이기'를 할 수 있게 고른 채로 둔다)
 function stkSelNow() {
-  if (!stkSel) return null;
-  const it = A.SHOP.find(x => x.id === stkSel);
-  return it && stkOf(it.id) ? it : null;
+  if (!stkSel || S.items.owned.indexOf(stkSel) < 0) return null;
+  return A.SHOP.find(x => x.id === stkSel) || null;
 }
 function stkCountText() { return '붙인 스티커 ' + Object.keys(stkPlaced()).length + ' / ' + S.items.owned.length + '개'; }
 function stkSelBarInner() {
   const sel = stkSelNow(); if (!sel) return '';
-  return '<span class="nm grow"><b class="jua">' + esc(sel.name) + '</b></span>' +
-    '<button data-stkact="small">작게</button><button data-stkact="big">크게</button>' +
-    '<button data-stkact="rot">돌리기</button><button data-stkact="front">앞으로</button><button data-stkact="back">뒤로</button>' +
-    '<button class="red" data-stkact="off">떼기 ✕</button>';
+  const on = !!stkOf(sel.id), dis = on ? '' : ' disabled';
+  return '<span class="nm grow"><b class="jua">' + esc(sel.name) + '</b><small class="muted">' + (on ? '붙어 있어요' : '떼어 둔 스티커') + '</small></span>' +
+    '<span class="stkops"><button data-stkact="small"' + dis + '>작게</button><button data-stkact="big"' + dis + '>크게</button>' +
+    '<button data-stkact="rot"' + dis + '>돌리기</button><button data-stkact="front"' + dis + '>앞으로</button><button data-stkact="back"' + dis + '>뒤로</button></span>' +
+    '<span class="stkpair"><button class="stkon" data-stkact="on"' + (on ? ' disabled' : '') + '>붙이기 ＋</button>' +
+    '<button class="red" data-stkact="off"' + (on ? '' : ' disabled') + '>떼기 ✕</button></span>';
 }
 function stkSelHTML() {
   return stkSelNow() ? '<div class="stksel">' + stkSelBarInner() + '</div>'
-    : '<p class="muted" style="margin:0">' + (stkEdit && yardEditChar === 'bg' ? '배경 소품을 골라 배경을 꾸며 보세요. 위 배경 배지를 누르면 배경도 바꿀 수 있어요.' : '붙인 스티커를 손가락으로 끌어 옮겨 보세요. 아래 스티커함에서 톡 누르면 붙어요.') + '</p>';
+    : '<p class="muted stkhint" style="margin:0">' + (stkEdit && yardEditChar === 'bg' ? '배경 소품을 골라 배경을 꾸며 보세요. 위 배경 배지를 누르면 배경도 바꿀 수 있어요.' : '아래 스티커함에서 톡 누르면 붙어요. 붙인 스티커는 손가락으로 끌어 옮겨요.') + '</p>';
 }
 function stkBindSelBar() {
-  const p = document.getElementById('stkpanel'); if (!p) return;
-  const bar = p.querySelector('.stksel'); if (!bar) return;
-  bar.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => stkAct(b.dataset.stkact));
+  const box = document.getElementById('stkSelBox'); if (!box) return;
+  box.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => stkAct(b.dataset.stkact));
 }
 // 작게·크게·돌리기·앞으로·뒤로·떼기: 보드의 그 스티커만 DOM으로 바로 고친다
+// 작게·크게·돌리기·앞으로·뒤로·붙이기·떼기: 보드의 그 스티커만 DOM으로 바로 고친다 (전체 다시 그리기 없음)
 function stkAct(a) {
-  const id = stkSel; if (!id || !stkOf(id)) return;
+  const id = stkSel; if (!id) return;
+  if (a === 'on') { if (stkOf(id)) return; sTap(); stkPlace(id); stkAddNode(id); stkMarkSel(); stkSelSync(); return; }
+  if (!stkOf(id)) return;
   sTap();
   if (a === 'small') { stkScale(id, 1 / 1.25); stkApplyStyle(id); }
   else if (a === 'big') { stkScale(id, 1.25); stkApplyStyle(id); }
@@ -1137,6 +1169,7 @@ function stkAct(a) {
   else if (a === 'off') { stkUnstick(id); stkRemoveNode(id); stkMarkSel(); stkSelSync(); }
 }
 // 고른 표시(테두리·스티커함 ✓·개수)만 갱신한다. 스티커함을 통째로 다시 그리지 않는다.
+// 고른 표시(테두리·스티커함 ✓·개수)와 고른 스티커 막대만 갱신한다. 스티커함·무대는 다시 그리지 않는다.
 function stkSelSync() {
   const p = document.getElementById('stkpanel'); if (!p) return;
   const placed = stkPlaced();
@@ -1148,18 +1181,17 @@ function stkSelSync() {
     if (sp && it) sp.textContent = it.name + (on ? ' ✓' : '');
   });
   const cnt = document.getElementById('stkCount'); if (cnt) cnt.textContent = stkCountText();
-  const first = p.firstElementChild;
-  const bar = first && first.classList.contains('stksel') ? first : null;
-  const want = stkSelNow();
-  if (want && bar) { bar.innerHTML = stkSelBarInner(); stkBindSelBar(); }
-  else if (want && !bar) { p.insertAdjacentHTML('afterbegin', '<div class="stksel">' + stkSelBarInner() + '</div>'); if (first) first.remove(); stkBindSelBar(); }
-  else if (!want && bar) { bar.insertAdjacentHTML('beforebegin', stkSelHTML()); bar.remove(); }
+  const box = document.getElementById('stkSelBox'); if (!box) return;
+  const want = stkSelNow(), bar = box.querySelector('.stksel');
+  if (want && bar) bar.innerHTML = stkSelBarInner();
+  else box.innerHTML = stkSelHTML();
+  stkBindSelBar();
 }
 function stkPanelInner() {
-  return yardBarHTML() + stkSelHTML() +
+  return '<div id="yardBarBox">' + yardBarHTML() + '</div><div id="stkSelBox">' + stkSelHTML() + '</div>' +
     '<div class="row" style="justify-content:space-between;padding:0 2px"><b class="jua" style="font-size:18px">내 스티커함</b><span class="muted" id="stkCount">' + stkCountText() + '</span></div>' +
     (S.items.owned.length
-      ? '<div class="stklist">' + S.items.owned.map(id => {
+      ? '<div class="stklist" id="stkList" role="list" aria-label="내 스티커함 (옆으로 밀어서 더 보기)">' + S.items.owned.map(id => {
           const it = A.SHOP.find(x => x.id === id); if (!it) return '';
           const pic = A.item(id); if (!pic) return '';
           const on = !!stkOf(id);
@@ -1177,17 +1209,26 @@ function stkBindPanel() {
     if (stkOf(id)) stkSel = id;
     else { stkPlace(id); stkAddNode(id); }
     stkMarkSel(); stkSelSync();
-    const sc = document.querySelector('.scene'); if (sc) sc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
-  p.querySelectorAll('[data-stkact]').forEach(b => b.onclick = () => stkAct(b.dataset.stkact));
-  p.querySelectorAll('[data-ychar]').forEach(b => b.onclick = () => {
+  stkBindSelBar();
+  stkBindYardBar();
+}
+// 캐릭터·앞/뒤 전환: 화면 전체를 다시 그리지 않고 막대·안내·캐릭터 배치만 바꾼다 (깜빡임 없음)
+function stkBindYardBar() {
+  const box = document.getElementById('yardBarBox'); if (!box) return;
+  box.querySelectorAll('[data-ychar]').forEach(b => b.onclick = () => {
     const v = b.dataset.ychar; if (v === yardEditChar) return;
-    yardEditChar = v; stkSel = null; sTap(); home();
+    yardEditChar = v; stkSel = null; sTap(); stkEditSwitch();
   });
-  p.querySelectorAll('[data-yside]').forEach(b => b.onclick = () => {
+  box.querySelectorAll('[data-yside]').forEach(b => b.onclick = () => {
     const v = b.dataset.yside; if (v === yardEditSide) return;
-    yardEditSide = v; stkSel = null; sTap(); home();
+    yardEditSide = v; stkSel = null; sTap(); stkEditSwitch();
   });
+}
+function stkEditSwitch() {
+  const box = document.getElementById('yardBarBox'); if (box) box.innerHTML = yardBarHTML();
+  stkBindYardBar(); stkMarkSel(); stkSelSync();
+  yardEditApply();
 }
 
 // ---------- 꾸미기 마당 산책 (캐릭터가 마당을 아장아장 걷는다) ----------
@@ -1269,6 +1310,22 @@ function yardStart() {
   if (yardQuiet) return;      // 움직임 줄이기 설정이면 제자리에 정면으로 세워 둔다
   yard.on = true;
   yard.raf = requestAnimationFrame(yardTick);
+}
+// 편집 모드에서 꾸밀 캐릭터·면이 바뀌면, 무대를 다시 그리지 않고 캐릭터 배치·크기·앞뒤만 바꾼다
+function yardEditApply() {
+  if (!yard.ready || !yard.edit) return;
+  const bgOnly = yardEditChar === 'bg';
+  yard.actors.forEach(a => {
+    const ed = YARD_EDIT[a.key] || { x: a.fx, y: a.fy, z: 1 };
+    const pick = !bgOnly && yardEditChar === a.key;
+    a.hidden = bgOnly || !pick;
+    a.el.style.display = a.hidden ? 'none' : '';
+    a.zoom = pick ? ed.z : 1;
+    a.homeX = pick ? 50 : a.fx; a.homeY = pick ? ed.y : a.fy;
+    a.x = a.tx = a.homeX; a.y = a.ty = a.homeY; a.dir = 1;
+    yardPose(a, 'rest', pick && yardEditSide === 'back');
+  });
+  yardFollow(); yardBgVis();
 }
 // 캐릭터 발끝의 화면 위치 (마당 칸 기준, px)
 function yardFeet(a) {
@@ -1741,8 +1798,10 @@ function bgCardHTML(i) {
     '<span class="rar bg">배경</span><span class="stkcard bgsw pg' + i + '">' + p.emoji + '</span><b class="jua">' + esc(p.title) + '</b>' +
     '<span class="price">' + (cur ? '지금 배경 ✓' : mine ? '눌러서 바꾸기' : '🔒 ' + A.banana(16) + ' ' + p.price) + '</span></button>';
 }
+let shopScrollKeep = { tab: '', y: 0 };
 function shop() {
   dockSet('shop');
+  { const sb = document.getElementById('shopScroll'); shopScrollKeep = sb ? { tab: shopTab, y: sb.scrollTop } : { tab: '', y: 0 }; }
   const got = grantSpecials();
   const own = S.items.owned, placed = stkPlaced();
   let tryIt = tryId ? A.SHOP.find(x => x.id === tryId) : null;
@@ -1782,16 +1841,18 @@ function shop() {
     '<button class="box' + (boxOk ? '' : ' off') + '" id="box"' + (boxOk && S.bananas >= BOX_PRICE ? '' : ' disabled') + '><span class="gift">🎁</span><span class="grow" style="text-align:left"><b>깜짝 선물 상자</b><small>' +
       (boxOk ? '하루 한 번! 아직 없는 꾸미기 하나가 나와요' : boxPool().length ? '오늘은 열었어요. 내일 또 만나요!' : '상자에 넣을 꾸미기를 다 모았어요!') + '</small></span>' + (boxOk ? '<span>' + A.banana(18) + ' ' + BOX_PRICE + '</span>' : '') + '</button>' +
     '<div class="tabs">' + [['all', '전체'], ['bgpage', '배경']].concat(A.SLOTS).map(([k, n]) => '<button data-tab="' + k + '"' + (shopTab === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div></div>' +
+    '<div class="shopscroll" id="shopScroll" tabindex="0" aria-label="꾸미기 목록 (위아래로 밀어서 더 보기)">' +
     (showBg ? '<div class="shelf"><div class="shelf-h"><b class="jua">🖼️ 꾸미기 배경</b><span class="muted">' + bgOwnedCount() + '/' + STK_PAGES.length + ' 가지고 있어요</span></div><div class="shop bgshop">' + STK_PAGES.map((_, i) => bgCardHTML(i)).join('') + '</div></div>' : '') +
     (showStk ? '<div class="shop">' + list.map(it => {
       const mine = own.includes(it.id), on = mine && !!placed[it.id], rr = A.rarity(it), rc = rr[0], rn = rr[1], lock = it.need && !mine;
       return '<button class="card item ' + rc + (on ? ' on' : '') + (tryId === it.id ? ' trying' : '') + (lock ? ' lock' : '') + '" data-try="' + it.id + '">' +
         '<span class="rar ' + rc + '">' + rn + '</span><span class="stkcard">' + A.item(it.id) + '</span><b class="jua">' + esc(it.name) + '</b>' +
         '<span class="price">' + (on ? '붙임 ✓' : mine ? '스티커함에 있음' : lock ? '🔒 ' + needProgress(it) : A.banana(16) + ' ' + it.price) + '</span></button>';
-    }).join('') + '</div>' : '');
+    }).join('') + '</div>' : '') + '</div>';
+  { const sb = document.getElementById('shopScroll'); if (sb && shopScrollKeep.tab === shopTab) sb.scrollTop = shopScrollKeep.y; }
   miniStkSync(pvPg, tryBgOn ? null : tryIt);
   document.getElementById('back').onclick = () => { tryId = ''; tryBg = -1; go('home'); };
-  $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; tryId = ''; tryBg = -1; sTap(); shop(); });
+  $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; tryId = ''; tryBg = -1; sTap(); const sb = document.getElementById('shopScroll'); if (sb) sb.scrollTop = 0; shop(); });
   document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
     const it = A.SHOP.find(x => x.id === b.dataset.try);
     // 보고 있던 스티커를 또 누르면 붙이기/떼기
