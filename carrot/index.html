@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=37">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=37">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=37">
+<link rel="manifest" href="manifest.webmanifest?v=38">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=38">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=38">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -340,7 +340,8 @@ button:active{transform:translateY(2px) scale(.95)}
 .axo.showback .fr{display:none}
 .axo.showback .bk{display:block}
 /* 마당 칸 높이를 기준으로 캐릭터 키를 정한다 (보리·콩이 모두 같은 비율) */
-.scene .chars.yard{--fy:min(84vw,340px);display:block;position:relative;height:var(--fy);padding:0;margin-top:2px}
+.scene .chars.yard{--fy:min(84vw,340px);display:block;position:relative;height:var(--fy);padding:0;margin-top:2px;z-index:auto}  /* 캐릭터와 스티커가 같은 겹침 문맥에서 앞뒤를 다툰다 */
+.scene .chars.yard + .pool{z-index:0}
 .scene .chars.yard .actor{position:absolute;left:41%;top:81%;width:calc(var(--fy) * .34 * 1.111);transform:translate(-50%,-100%);transform-origin:50% 100%;will-change:left,top,transform;z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .scene .chars.yard .actor.sub{left:67%;top:89%;width:calc(var(--fy) * .22 * 1.102);z-index:112}
 .scene .chars.yard .actor svg{display:block;width:100%!important;height:auto!important;animation:none!important;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
@@ -377,9 +378,9 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=37"></script>
-<script src="art.js?v=37"></script>
-<script src="app.js?v=37"></script>
+<script src="engine.js?v=38"></script>
+<script src="art.js?v=38"></script>
+<script src="app.js?v=38"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';

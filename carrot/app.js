@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.8';
+const APP_VER = 'v2.9';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -1232,7 +1232,7 @@ function yardPose(a, mode, back) {
   a.mode = mode;
   a.el.style.left = a.x.toFixed(2) + '%';
   a.el.style.top = a.y.toFixed(2) + '%';
-  a.el.style.zIndex = String(110 + Math.round(a.y));
+  a.el.style.zIndex = String(100 + Math.round(a.y * 2));
   a.el.style.transform = 'translate(-50%,-100%) scale(' + (yardDepth(a.y) * a.zoom).toFixed(3) + ')';
   a.body.style.transform = a.dir < 0 ? 'scaleX(-1)' : 'none';
   if (a.back !== !!back) { a.back = !!back; a.svg.classList.toggle('showback', a.back); }
@@ -1341,19 +1341,21 @@ function yardFollow() {
   const sw = sc.clientWidth || 1, sh = sc.clientHeight || 1;
   yard.actors.forEach(a => {
     const L = yard.sk[a.key]; if (!L || !L.length) return;
-    const ft = yardFeet(a), z = yardDepth(a.y) * a.zoom / (a.s0 || 1);
+    if (a.hidden) { for (let i = 0; i < L.length; i++) L[i].el.style.visibility = 'hidden'; return; }
+    const ft = yardFeet(a), z = yardDepth(a.y) * a.zoom / (a.s0 || 1), zA = 100 + Math.round(a.y * 2);
     // 캐릭터와 똑같은 좌표계: 발끝 기준으로 같이 옮겨지고, 방향이 바뀌면 스티커 그림도 같이 뒤집힌다
     const tf = 'translate(-50%,-50%) scale(' + (a.dir < 0 ? -z : z).toFixed(3) + ',' + z.toFixed(3) + ')';
     for (let i = 0; i < L.length; i++) {
       const it = L[i];
-      // 앞모습일 때는 앞면 스티커만, 뒷모습일 때는 뒷면 스티커만 보인다
-      const vis = (yard.edit
-        ? (yardEditChar === a.key && (it.k.side || 'front') === yardEditSide)
-        : a.back ? (it.k.side === 'back') : (it.k.side || 'front') === 'front') ? '' : 'hidden';
+      // 지금 보이는 면과 같은 쪽 스티커는 캐릭터 앞, 반대쪽은 캐릭터 뒤에 그린다
+      // (투명 PNG라 뒤돌았을 때 얼굴 스티커는 몸통에 가려지고, 모자 끝은 자연스럽게 보인다)
+      const onBack = a.back ? 'back' : 'front';
+      const zz = String(((it.k.side === 'back') === a.back) ? zA + 1 : zA - 1);
       it.el.style.left = ((ft.x + a.dir * it.dx * z) / sw * 100).toFixed(2) + '%';
       it.el.style.top = ((ft.y + it.dy * z) / sh * 100).toFixed(2) + '%';
       if (it.el.__tf !== tf) { it.el.style.transform = tf; it.el.__tf = tf; }
-      if (it.el.style.visibility !== vis) it.el.style.visibility = vis;
+      if (it.el.__zz !== zz) { it.el.style.zIndex = zz; it.el.__zz = zz; }
+      if (it.el.style.visibility) it.el.style.visibility = '';
     }
   });
 }
@@ -1364,8 +1366,7 @@ function yardSkMode(a, mode) {
 }
 function yardBgVis() {
   const L = yard.skBg; if (!L) return;
-  const v = yard.edit && yardEditChar !== 'bg' ? 'hidden' : '';
-  for (let i = 0; i < L.length; i++) if (L[i].style.visibility !== v) L[i].style.visibility = v;
+  for (let i = 0; i < L.length; i++) if (L[i].style.visibility) L[i].style.visibility = '';
 }
 function yardRecalib() { if (yard.ready) { yardCalib(); yardFollow(); yardBgVis(); } }
 // 편집 모드에서 크게 보이는 캐릭터에 스티커를 붙였을 때, 그 자리를 '마당 크기 기준' 자리로 되돌린다
