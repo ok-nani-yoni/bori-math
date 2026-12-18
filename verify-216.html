@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>v2.16 검증 (390×844) — 검증 후 삭제</title>
+<style>
+html,body{margin:0;background:#e8e2d6;font:13px system-ui}
+.wrap{display:flex;gap:16px;padding:8px;align-items:flex-start}
+figure{margin:0}
+figcaption{font:600 13px system-ui;color:#3b2414;padding:0 0 4px 4px}
+iframe{width:390px;height:844px;border:0;background:#fff;border-radius:10px;box-shadow:0 4px 14px #0002}
+pre{position:absolute;left:820px;top:8px;width:440px;max-height:900px;overflow:auto;background:#fff;border:1px solid #ccc;padding:6px;font:11px/1.35 monospace;white-space:pre-wrap;margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <figure><figcaption>보리 연산 · v2.16 · 390×844</figcaption><iframe id="f1" src="about:blank"></iframe></figure>
+  <figure><figcaption>콩이 연산 · v2.16 · 390×844</figcaption><iframe id="f2" src="about:blank"></iframe></figure>
+</div>
+<pre id="out"></pre>
+<script>
+const out=document.getElementById('out');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+window.log=(k,v)=>{out.textContent+=k+': '+JSON.stringify(v)+'\n';out.scrollTop=out.scrollHeight;};
+const today=(()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());})();
+function baseState(){
+  return {v:1,name:'미리보기',created:today,settings:{perDay:10,sound:true,bgmVol:0,sfxVol:0,bgmPrev:0.55},bananas:12,
+    streak:{count:0,last:'',bonus:[]},stages:{},reviews:[],log:[],sessions:[],checks:[],pin:'8908',
+    items:{owned:['pencil','balloon','wand'],stickers:[],equip:{},stk:2},diagDone:true,perDay10:true,bestStreak:0,
+    stkAnchorFix2:1,stkLayer1:1,stkY2:1,stkGround1:1,bgOwned:[0],grade:{g:4,sy:2026},lastGrade:4,stkPage:0};
+}
+function W(id){const f=document.getElementById(id);return {f:f,d:f.contentDocument,w:f.contentWindow};}
+window.loadFrame=(id,src)=>{const {f}=W(id);return new Promise(res=>{const on=()=>{f.removeEventListener('load',on);setTimeout(res,700);};f.addEventListener('load',on);f.src=src;});};
+window.hookErrors=(id)=>{const {w}=W(id);w.__errs=w.__errs||[];try{w.addEventListener('error',e=>w.__errs.push('error: '+(e.message||e.type)));w.addEventListener('unhandledrejection',e=>w.__errs.push('rej: '+(e.reason&&e.reason.message||e.reason)));}catch(e){}};
+window.seed=(id,key)=>{localStorage.setItem(key,JSON.stringify(baseState()));return key;};
+window.prepare=async()=>{
+  await loadFrame('f1','./index.html?v=57'); await loadFrame('f2','./carrot/index.html?v=47');
+  seed('f1','yeonsan.v1'); seed('f2','carrot.v1');
+  await loadFrame('f1','./index.html?v=57'); await loadFrame('f2','./carrot/index.html?v=47');
+  hookErrors('f1'); hookErrors('f2');
+  return {f1:state('f1'), f2:state('f2')};
+};
+window.state=(id)=>{
+  const {d,w}=W(id);
+  const dock=d.getElementById('dock');
+  const cs=dock?w.getComputedStyle(dock):null;
+  const r=dock?dock.getBoundingClientRect():null;
+  const im=dock?dock.querySelector('.dmain img'):null;
+  const h2=d.querySelector('#app .top h2');
+  return {
+    dockExists:!!dock,
+    hidden:dock?dock.hidden:null,
+    display:cs?cs.display:null,
+    hasdock:d.body.classList.contains('hasdock'),
+    zIndex:cs?cs.zIndex:null,
+    pos:cs?cs.position:null,
+    rect:r?{x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),bottomGap:Math.round(w.innerHeight-r.bottom)}:null,
+    buttons:dock?[...dock.querySelectorAll('button')].map(b=>({tab:b.dataset.tab,label:b.innerText.trim().replace(/\s+/g,' '),on:b.classList.contains('on'),current:b.getAttribute('aria-current'),main:b.classList.contains('dmain'),done:b.classList.contains('done'),dot:!!b.querySelector('.dot')})):[],
+    face:im?{complete:im.complete,nw:im.naturalWidth,nh:im.naturalHeight,src:im.getAttribute('src')}:null,
+    screen:h2?h2.textContent.trim():null,
+    editing:!!d.querySelector('.scene.editing'),
+    hasStkDone:!!d.getElementById('stkDone'),
+    hasGear:!!d.getElementById('gear'),
+    appVer:(d.body.innerText.match(/앱 버전\s*v[\d.]+/)||[''])[0],
+    appVerConst:w.__app?true:false,
+    errs:w.__errs||[]
+  };
+};
+window.clickDock=(id,tab)=>{const {d}=W(id);const b=d.querySelector('#dock button[data-tab="'+tab+'"]');if(!b)return 'no-btn';b.click();return 'clicked '+tab;};
+window.clickSel=(id,sel)=>{const {d}=W(id);const b=d.querySelector(sel);if(!b)return 'no-el '+sel;b.click();return 'clicked '+sel;};
+window.go=(id,view)=>{const {w}=W(id);try{w.__app.go(view);return 'went '+view;}catch(e){return 'go err '+e.message;}};
+window.errs=(id)=>({errs:W(id).w.__errs||[]});
+</script>
+</body>
+</html>
