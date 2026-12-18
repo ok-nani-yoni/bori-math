@@ -341,11 +341,11 @@ button:active{transform:translateY(2px) scale(.95)}
 .axo.showback .bk{display:block}
 /* 마당 칸 높이를 기준으로 캐릭터 키를 정한다 (보리·콩이 모두 같은 비율) */
 .scene .chars.yard{--fy:min(84vw,340px);display:block;position:relative;height:var(--fy);padding:0;margin-top:2px}
-.scene .chars.yard .actor{position:absolute;left:41%;top:81%;height:calc(var(--fy) * .34);transform:translate(-50%,-100%);transform-origin:50% 100%;will-change:left,top,transform;z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.scene .chars.yard .actor.sub{left:67%;top:89%;height:calc(var(--fy) * .22);z-index:112}
-.scene .chars.yard .actor svg{display:block;width:100%!important;height:100%!important;animation:none!important;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
+.scene .chars.yard .actor{position:absolute;left:41%;top:81%;width:calc(var(--fy) * .34 * 1.111);transform:translate(-50%,-100%);transform-origin:50% 100%;will-change:left,top,transform;z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.scene .chars.yard .actor.sub{left:67%;top:89%;width:calc(var(--fy) * .22 * 1.102);z-index:112}
+.scene .chars.yard .actor svg{display:block;width:100%!important;height:auto!important;animation:none!important;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
 .scene .chars.yard .actor svg .svgsh{display:none}
-.scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody{display:block;width:100%;height:100%;transform-origin:50% 100%}
+.scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody{display:block;width:100%;transform-origin:50% 100%}
 .scene .chars.yard .actor .ashadow{position:absolute;left:50%;bottom:-2px;width:72%;height:13px;margin-left:-36%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,26,15,.30) 0%,rgba(43,26,15,.13) 58%,transparent 76%);pointer-events:none}
 .scene .chars.yard .actor.walk .arig{animation:ywaddle .46s ease-in-out infinite}
 .scene .chars.yard .actor.walk .ashadow{animation:yshadow .46s ease-in-out infinite}
@@ -367,9 +367,6 @@ button:active{transform:translateY(2px) scale(.95)}
 @keyframes ypfx{0%{opacity:0;transform:translate(-50%,4px) scale(.6)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px) scale(1.05)}}
 @keyframes ystk{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(-2px)}}
 
-/* 캐릭터 그림 비율: 콩이 200x180, 깡총이 130x118 */
-.scene .chars.yard .actor.main{width:calc(var(--fy) * .34 * 1.111)}
-.scene .chars.yard .actor.sub{width:calc(var(--fy) * .22 * 1.102)}
 </style>
 </head>
 <body>
