@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=52">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=52">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=52">
+<link rel="manifest" href="manifest.webmanifest?v=53">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=53">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=53">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -53,7 +53,8 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .scene.pg0{background:#d7f0ff}
 .scene.pg1{background:#ffe4ee}
 .scene.pg2{background:#dfe8ff}
-.scene.pg0 .pool,.scene.pg1 .pool,.scene.pg2 .pool{display:none}
+.scene.pg3{background:#b3e3ff}
+.scene.pg0 .pool,.scene.pg1 .pool,.scene.pg2 .pool,.scene.pg3 .pool{display:none}
 @keyframes bgSteam{0%{transform:translateY(0) scale(1);opacity:.35}50%{transform:translateY(-8px) scale(1.04);opacity:.7}100%{transform:translateY(-16px) scale(1.08);opacity:.2}}
 .scenebg .steam-wisp{animation:bgSteam 4.2s ease-in-out infinite}
 .scenebg .steam-delay{animation-delay:1.8s}
@@ -145,7 +146,7 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .keys .fbnext{width:100%;margin-top:8px;min-height:52px;font-size:20px}
 @keyframes fbin{from{opacity:.75;transform:scale(.985)}to{opacity:1;transform:none}}
 .keys .ok{grid-row:span 2;background:var(--water);color:#fff;box-shadow:0 4px 0 #e0607f;font-size:24px}
-.fb{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;background:var(--card);border-radius:26px 26px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003;animation:up .25s ease-out;z-index:5}
+.fb{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;background:var(--card);border-radius:26px 26px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003;animation:up .25s ease-out;z-index:70}  /* 하단 독(z-index 60) 위에 뜨게 — 시트 버튼·4번째 배경 항목이 독에 가리지 않는다 */
 .fb.good{background:#e3fbf3;color:#14523f}
 .fb .who{display:flex;gap:12px;align-items:center}
 .fb .who svg{width:84px;flex:none}
@@ -286,6 +287,7 @@ button:active{transform:translateY(2px) scale(.95)}
 .bgsw.pg0{background:linear-gradient(var(--bg) 0 46%,var(--water2) 46%)}
 .bgsw.pg1{background:linear-gradient(#ffe9f1 0 46%,#cdeeb0 46%)}
 .bgsw.pg2{background:linear-gradient(#dff2ff 0 46%,#f3e6ff 46%)}
+.bgsw.pg3{background:linear-gradient(#b3e3ff 0 46%,#e9bb85 46%)}
 .stkcard.bgsw{height:64px;width:100%;font-size:26px;padding-bottom:6px}
 .card.item.lock .bgsw{filter:grayscale(.5) opacity(.8)}
 .rar.bg{background:#6c8f4a}
@@ -506,10 +508,10 @@ body.hasdock .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=52"></script>
-<script src="art.js?v=52"></script>
-<script src="bgart.js?v=52"></script>
-<script src="app.js?v=52"></script>
+<script src="engine.js?v=53"></script>
+<script src="art.js?v=53"></script>
+<script src="bgart.js?v=53"></script>
+<script src="app.js?v=53"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';

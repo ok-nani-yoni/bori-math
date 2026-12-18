@@ -5,15 +5,16 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.18';
+const APP_VER = 'v2.19';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
-// 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2·3번은 꾸미기 가게에서 바나나로 산다
+// 꾸미기 배경 — 1번은 처음부터 무료로 가지고, 2·3·4번은 꾸미기 가게에서 바나나로 산다
 const STK_PAGES = [
   { name: '🏞️ 보리 온천', title: '보리 온천', emoji: '🏞️', price: 0 },
   { name: '🌸 피크닉', title: '피크닉', emoji: '🌸', price: 15 },
-  { name: '✨ 별빛 캠핑', title: '별빛 캠핑', emoji: '✨', price: 25 }
+  { name: '✨ 별빛 캠핑', title: '별빛 캠핑', emoji: '✨', price: 25 },
+  { name: '🏴‍☠️ 해적선', title: '해적선', emoji: '🏴‍☠️', price: 30 }
 ];
 // 고른 꾸미기 배경의 SVG 풍경(bgart.js)을 무대 맨 뒤에 깔아 둔다
 function bgArtHTML(pg) { const a = window.BGArt; return '<div class="scenebg" aria-hidden="true">' + ((a && a[pg]) || '') + '</div>'; }
@@ -795,7 +796,7 @@ function map() {
 }
 
 // ---------- 꾸미기 배경 (마당) ----------
-// 1번 배경은 처음부터 무료로 가지고, 2·3번 배경은 꾸미기 가게에서 바나나로 산다.
+// 1번 배경은 처음부터 무료로 가지고, 2·3·4번 배경은 꾸미기 가게에서 바나나로 산다.
 let stkPage = Math.min(STK_PAGES.length - 1, Math.max(0, S.stkPage | 0));
 function bgOwned(i) { return i === 0 || (Array.isArray(S.bgOwned) && S.bgOwned.indexOf(i) >= 0); }
 function bgOwnedCount() { return STK_PAGES.filter((_, i) => bgOwned(i)).length; }
@@ -1911,7 +1912,7 @@ function needMet(it) { if (!it.need) return true; if (it.need.streak) return (S.
 function needProgress(it) { return it.need.streak ? Math.min(S.bestStreak || 0, it.need.streak) + ' / ' + it.need.streak + '일' : Math.min(masteredCount(), it.need.mastered) + ' / ' + it.need.mastered + '단계'; }
 // 조건을 채운 특별 아이템은 저절로 받기
 function grantSpecials() { const got = []; A.SHOP.forEach(it => { if (it.need && needMet(it) && !S.items.owned.includes(it.id)) { S.items.owned.push(it.id); got.push(it); } }); if (got.length) save(); return got; }
-// 2·3번 꾸미기 배경도 가게에서 파는 상품이다 (1번 배경은 무료)
+// 2·3·4번 꾸미기 배경도 가게에서 파는 상품이다 (1번 배경은 무료)
 function bgShopItems() { const out = []; for (let i = 1; i < STK_PAGES.length; i++) out.push({ bg: i, name: STK_PAGES[i].name, title: STK_PAGES[i].title, price: STK_PAGES[i].price }); return out; }
 function shopOwned(it) { return it.bg != null ? bgOwned(it.bg) : S.items.owned.includes(it.id); }
 function shopAll() { return A.SHOP.concat(bgShopItems()); }
