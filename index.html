@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=66">
-<link rel="icon" href="icons/icon-192.png?v=66">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=66">
+<link rel="manifest" href="manifest.webmanifest?v=67">
+<link rel="icon" href="icons/icon-192.png?v=67">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=67">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -449,15 +449,19 @@ body.stkfix .stklist{grid-auto-flow:column;grid-template-rows:auto;grid-auto-col
 .scene .chars.yard .actor .bstk-f{z-index:2}
 .scene .chars.yard .actor .bstk .stk{position:absolute;pointer-events:none;transform-origin:50% 50%}
 .scene .chars.yard .actor .bstk .stk svg{filter:drop-shadow(0 2px 2px #0001)}
-.scene .chars.yard .actor .bstk .stkmv{animation:none!important}
+.scene .chars.yard .actor .bstk .stkmv{animation:none;transform-origin:50% 85%;will-change:transform}
 .stkboard .stk.inbody{display:none!important}
 .scene .chars.yard .actor .ashadow{position:absolute;left:50%;bottom:-2px;width:72%;height:13px;margin-left:-36%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,26,15,.30) 0%,rgba(43,26,15,.13) 58%,transparent 76%);pointer-events:none;transition:transform .18s,opacity .18s}
-.scene .chars.yard .actor.walk .arig{animation:ywaddle .46s ease-in-out infinite}
-.scene .chars.yard .actor.walk .ashadow{animation:yshadow .46s ease-in-out infinite}
-.scene .chars.yard .actor.rest .arig{animation:ybreath 2.9s ease-in-out infinite}
-.scene .chars.yard .actor.rest .ashadow{animation:ybreathSh 2.9s ease-in-out infinite}
-.scene .chars.yard .actor.poke .arig{animation:ypoke .58s cubic-bezier(.34,1.56,.64,1)}
-.scene .chars.yard .actor.poke .ashadow{animation:ypokeSh .58s cubic-bezier(.34,1.56,.64,1)}
+/* === v2.21.0 말랑 모션 (GPU transform 전용, 모바일 60fps) === */
+.scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody,.scene .chars.yard .actor .ashadow{will-change:transform}
+.scene .chars.yard .actor.rest .arig{animation:ybreath 2.8s cubic-bezier(.45,.05,.55,.95) infinite}
+.scene .chars.yard .actor.rest .ashadow{animation:ybreathSh 2.8s cubic-bezier(.45,.05,.55,.95) infinite}
+.scene .chars.yard .actor.rest .bstk .stkmv{animation:accFloat 2.8s cubic-bezier(.45,.05,.55,.95) -.28s infinite}
+.scene .chars.yard .actor.walk .arig{animation:ywaddle .44s cubic-bezier(.42,0,.58,1) infinite}
+.scene .chars.yard .actor.walk .ashadow{animation:yshadow .44s cubic-bezier(.42,0,.58,1) infinite}
+.scene .chars.yard .actor.walk .bstk .stkmv{animation:accWalkLag .44s cubic-bezier(.42,0,.58,1) -.11s infinite}
+.scene .chars.yard .actor.dance .arig{animation:ydance .62s cubic-bezier(.34,1.56,.64,1) infinite}
+.scene .chars.yard .actor.dance .ashadow{animation:ydanceSh .62s cubic-bezier(.34,1.56,.64,1) infinite}
 /* 꾹 누르거나 끌어서 들었을 때: 간질간질 바둥거림 + 놀란 그림자 */
 .scene .chars.yard .actor.grabbed .arig{animation:tickle-wiggle .2s ease-in-out infinite!important}
 .scene .chars.yard .actor.sub.grabbed .arig{animation:giggle-wiggle .22s ease-in-out infinite!important}
@@ -476,18 +480,19 @@ body.stkfix .stklist{grid-auto-flow:column;grid-template-rows:auto;grid-auto-col
 .tk-layer{position:absolute;inset:0;pointer-events:none;z-index:18;overflow:visible}
 .tk-pop{position:absolute;font:16px/1 "Jua",sans-serif;color:#ff6f91;transform:translate(-50%,-50%);text-shadow:0 1px 3px rgba(255,255,255,.9);animation:tkFloat .75s ease-out forwards}
 @keyframes tkFloat{0%{opacity:1;transform:translate(-50%,-50%) scale(.65)}40%{opacity:1;transform:translate(calc(-50% + var(--dx) * .5), calc(-50% - 18px)) scale(1.15)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)), calc(-50% - 42px)) scale(.85)}}
-.scene.editing .chars.yard .actor .arig,.scene.editing .chars.yard .actor .ashadow{animation:none!important}
-.scene .chars.yard .pfx{position:absolute;inset:0;pointer-events:none;z-index:6}
-.scene .chars.yard .pfx i{position:absolute;top:36%;font-style:normal;font-size:16px;line-height:1;transform:translate(-50%,0);animation:ypfx .9s ease-out forwards}
+.scene.editing .chars.yard .actor .arig,.scene.editing .chars.yard .actor .ashadow,.scene.editing .chars.yard .actor .bstk .stkmv{animation:none!important}
+.scene .chars.yard .actor .yspark{position:absolute;font-size:15px;line-height:1;pointer-events:none;animation:sparkUp .7s ease-out forwards;z-index:10}
+@keyframes sparkUp{0%{transform:translate(-50%,0) scale(.6);opacity:1}100%{transform:translate(-50%,-34px) scale(1.25);opacity:0}}
 /* 걷는 동안 붙인 스티커도 같은 박자로 깡충 */
 .stk.mvw .stkmv{animation:ystk .46s ease-in-out infinite}
-@keyframes ywaddle{0%,100%{transform:translateY(0) rotate(-3deg) scale(1.02,.985)}25%{transform:translateY(-6px) rotate(0deg) scale(.985,1.015)}50%{transform:translateY(0) rotate(3deg) scale(1.02,.985)}75%{transform:translateY(-6px) rotate(0deg) scale(.985,1.015)}}
-@keyframes yshadow{0%,50%,100%{transform:scaleX(1.04);opacity:.95}25%,75%{transform:scaleX(.8);opacity:.58}}
-@keyframes ybreath{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-2px) scale(.99,1.012)}}
-@keyframes ybreathSh{0%,100%{transform:scaleX(1);opacity:.92}50%{transform:scaleX(.97);opacity:.84}}
-@keyframes ypoke{0%{transform:scale(1,1) translateY(0)}18%{transform:scale(1.14,.84) translateY(4px)}46%{transform:scale(.9,1.16) translateY(-22px)}72%{transform:scale(1.05,.95) translateY(2px)}100%{transform:scale(1,1) translateY(0)}}
-@keyframes ypokeSh{0%{transform:scaleX(1);opacity:.9}18%{transform:scaleX(1.14);opacity:1}46%{transform:scaleX(.6);opacity:.4}72%{transform:scaleX(1.05);opacity:.9}100%{transform:scaleX(1);opacity:.9}}
-@keyframes ypfx{0%{opacity:0;transform:translate(-50%,4px) scale(.6)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px) scale(1.05)}}
+@keyframes ywaddle{0%{transform:translateY(0) rotate(-4.2deg) scale(1.06,.945)}25%{transform:translateY(-9px) rotate(0deg) scale(.945,1.06)}50%{transform:translateY(0) rotate(4.2deg) scale(1.06,.945)}75%{transform:translateY(-9px) rotate(0deg) scale(.945,1.06)}100%{transform:translateY(0) rotate(-4.2deg) scale(1.06,.945)}}
+@keyframes yshadow{0%,50%,100%{transform:scaleX(1.08);opacity:.95}25%,75%{transform:scaleX(.74);opacity:.5}}
+@keyframes ybreath{0%,100%{transform:translateY(0) rotate(-.8deg) scale(1.028,.972)}50%{transform:translateY(-3px) rotate(.8deg) scale(.982,1.024)}}
+@keyframes ybreathSh{0%,100%{transform:scaleX(1.03);opacity:.92}50%{transform:scaleX(.94);opacity:.78}}
+@keyframes ydance{0%,100%{transform:translateY(0) rotate(-5.5deg) scale(1.1,.9)}28%{transform:translateY(-18px) rotate(0deg) scale(.9,1.12)}52%{transform:translateY(0) rotate(5.5deg) scale(1.1,.9)}78%{transform:translateY(-16px) rotate(0deg) scale(.92,1.1)}}
+@keyframes ydanceSh{0%,52%,100%{transform:scaleX(1.12);opacity:.96}28%,78%{transform:scaleX(.66);opacity:.44}}
+@keyframes accFloat{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2.2px) rotate(1.5deg)}}
+@keyframes accWalkLag{0%,100%{transform:translateY(1px) rotate(3deg)}50%{transform:translateY(-3px) rotate(-3deg)}}
 @keyframes ystk{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(-2px)}}
 
 
@@ -521,10 +526,10 @@ body.hasdock .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=66"></script>
-<script src="art.js?v=66"></script>
-<script src="bgart.js?v=66"></script>
-<script src="app.js?v=66"></script>
+<script src="engine.js?v=67"></script>
+<script src="art.js?v=67"></script>
+<script src="bgart.js?v=67"></script>
+<script src="app.js?v=67"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';
