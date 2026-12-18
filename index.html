@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=43">
-<link rel="icon" href="icons/icon-192.png?v=43">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=43">
+<link rel="manifest" href="manifest.webmanifest?v=44">
+<link rel="icon" href="icons/icon-192.png?v=44">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=44">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -328,12 +328,13 @@ button:active{transform:translateY(2px) scale(.95)}
 .capy.showback.happy .hp{display:block}
 .axo.showback .fr{display:none}
 .axo.showback .bk{display:block}
-.scene .chars.yard{display:block;position:relative;height:min(84vw,340px);padding:0;margin-top:2px}
-.scene .chars.yard .actor{position:absolute;left:41%;top:81%;width:min(31vw,124px);transform:translate(-50%,-100%);transform-origin:50% 100%;will-change:left,top,transform;z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.scene .chars.yard .actor.sub{left:67%;top:89%;width:min(21vw,84px);z-index:112}
-.scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody{display:block;width:100%;transform-origin:50% 100%}
-.scene .chars.yard .actor svg{display:block;width:100%;height:auto!important;animation:none!important;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
+/* 마당 칸 높이를 기준으로 캐릭터 키를 정한다 (보리·콩이 모두 같은 비율) */
+.scene .chars.yard{--fy:min(84vw,340px);display:block;position:relative;height:var(--fy);padding:0;margin-top:2px}
+.scene .chars.yard .actor{position:absolute;left:41%;top:81%;height:calc(var(--fy) * .34);transform:translate(-50%,-100%);transform-origin:50% 100%;will-change:left,top,transform;z-index:120;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.scene .chars.yard .actor.sub{left:67%;top:89%;height:calc(var(--fy) * .22);z-index:112}
+.scene .chars.yard .actor svg{display:block;width:100%!important;height:100%!important;animation:none!important;filter:drop-shadow(0 4px 6px rgba(0,0,0,.12))}
 .scene .chars.yard .actor svg .svgsh{display:none}
+.scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody{display:block;width:100%;height:100%;transform-origin:50% 100%}
 .scene .chars.yard .actor .ashadow{position:absolute;left:50%;bottom:-2px;width:72%;height:13px;margin-left:-36%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,26,15,.30) 0%,rgba(43,26,15,.13) 58%,transparent 76%);pointer-events:none}
 .scene .chars.yard .actor.walk .arig{animation:ywaddle .46s ease-in-out infinite}
 .scene .chars.yard .actor.walk .ashadow{animation:yshadow .46s ease-in-out infinite}
@@ -354,13 +355,17 @@ button:active{transform:translateY(2px) scale(.95)}
 @keyframes ypokeSh{0%{transform:scaleX(1);opacity:.9}18%{transform:scaleX(1.14);opacity:1}46%{transform:scaleX(.6);opacity:.4}72%{transform:scaleX(1.05);opacity:.9}100%{transform:scaleX(1);opacity:.9}}
 @keyframes ypfx{0%{opacity:0;transform:translate(-50%,4px) scale(.6)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-46px) scale(1.05)}}
 @keyframes ystk{0%,100%{transform:translateY(0)}25%,75%{transform:translateY(-2px)}}
+
+/* 캐릭터 그림 비율: 보리 200x340, 몽글이 130x125 */
+.scene .chars.yard .actor.main{width:calc(var(--fy) * .34 * .588)}
+.scene .chars.yard .actor.sub{width:calc(var(--fy) * .22 * 1.04)}
 </style>
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=43"></script>
-<script src="art.js?v=43"></script>
-<script src="app.js?v=43"></script>
+<script src="engine.js?v=44"></script>
+<script src="art.js?v=44"></script>
+<script src="app.js?v=44"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';

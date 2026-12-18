@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.4';
+const APP_VER = 'v2.5';
 const INTERVALS = [1, 2, 4, 8, 16]; // 복습 간격(일)
 const MASTER_N = 20, MASTER_OK = 18, MASTER_DAYS = 14;  // 서로 다른 날 14일 이상 풀고, 최근 20문제 중 18문제 이상이면 익힘
 const DIAG_MS = 6 * 60 * 1000;
@@ -851,7 +851,9 @@ function stkW(id) {
   const it = A.SHOP.find(x => x.id === id), k = stkOf(id);
   const base = (A.STK_W && it && A.STK_W[it.slot]) || 24;
   const r = A.itemRatio ? A.itemRatio(id) : 1;
-  return base * Math.min(1, r) * ((k && k.s) || 1);
+  // 캐릭터가 아담해진 만큼 몸에 붙는 스티커도 같이 작게 (배경 소품은 그대로)
+  const fit = it && it.slot === 'bg' ? 1 : .55;
+  return base * Math.min(1, r) * ((k && k.s) || 1) * fit;
 }
 // ---------- 캐릭터와 함께 움직이기 ----------
 // 스티커가 붙은 곳: main(보리·콩이) · sub(몽글이·깡총이) · bg(배경)
@@ -1005,6 +1007,7 @@ function stkBindEl(el, board) {
     const id = stkDrag.id; stkDrag = null; el.classList.remove('grab');
     // 옮긴 자리에 따라 어느 캐릭터를 따라 움직일지 다시 정한다
     const k = stkOf(id); if (k) { const an = stkAnchorFor(id, k.x, k.y); if (an) { k.anchor = an; el.dataset.anchor = an; } }
+    if (k) yardAdopt(k);   // 편집 모드에서 크게 본 자리를 마당 크기 기준 자리로
     save(); stkSyncAnim(); yardRecalib();
   };
   el.addEventListener('pointerup', end);
@@ -1098,7 +1101,10 @@ function stkBindPanel() {
 
 // ---------- 꾸미기 마당 산책 (캐릭터가 마당을 아장아장 걷는다) ----------
 // 보리·콩이는 .capy, 몽글이·깡총이는 .axo. 화면 안쪽(위, dy < 0)으로 걸으면 뒷모습(*-back.png)으로 바뀐다.
-const YARD_TOP = 63, YARD_BOT = 97;   // 발끝이 오갈 수 있는 위·아래(%)
+// 꾸미기(편집) 모드에서는 캐릭터가 큼직해져 스티커를 붙이기 쉽고, 끄면 원래 크기로 돌아와 함께 걷는다.
+const YARD_TOP = 63, YARD_BOT = 97;                        // 발끝이 오갈 수 있는 위·아래(%)
+const YARD_EDIT = { main: { x: 36, y: 99, z: 2.5 }, sub: { x: 73, y: 99, z: 2.05 } };  // 편집 모드 자리·확대 배율
+const YARD_K = .55;                                        // 예전 큰 캐릭터 자리에 붙여 둔 스티커를 한 번 옮길 때 쓰는 비율
 const yardQuiet = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const yard = { on: false, raf: 0, last: 0, ready: false, edit: false, actors: [], sk: {}, scene: null, field: null };
 function yardDepth(y) { return .9 + (clampN(y, YARD_TOP, YARD_BOT) - YARD_TOP) / (YARD_BOT - YARD_TOP) * .13; }
@@ -1120,9 +1126,13 @@ function yardStart() {
     const el = field.querySelector('.actor.' + cls); if (!el) return null;
     const svg = el.querySelector(sel), body = el.querySelector('.abody');
     if (!svg || !body) return null;
-    const a = { key: key, el: el, svg: svg, body: body, homeX: hx, homeY: hy, x: hx, y: hy, tx: hx, ty: hy,
-      dir: key === 'main' ? 1 : -1, speed: sp, rest: 0, poke: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1 };
-    a.s0 = yardDepth(a.homeY);
+    const ed = YARD_EDIT[key] || { x: hx, y: hy, z: 1 };
+    const a = { key: key, el: el, svg: svg, body: body, fx: hx, fy: hy, zoom: yard.edit ? ed.z : 1,
+      homeX: yard.edit ? ed.x : hx, homeY: yard.edit ? ed.y : hy,
+      x: 0, y: 0, tx: 0, ty: 0, dir: key === 'main' ? 1 : -1, speed: sp,
+      rest: 0, poke: 0, mode: '', back: false, shown: '', happy: false, happyOn: false, happyTm: 0, s0: 1 };
+    a.x = a.tx = a.homeX; a.y = a.ty = a.homeY;
+    a.s0 = yardDepth(a.fy);
     el.classList.remove('walk', 'rest', 'poke');
     // 걷는 중에도 손가락이 닿는 순간 바로 반응하게 (click은 움직이는 대상에서 놓칠 수 있다)
     el.addEventListener('pointerdown', e => { if (e.button && e.button > 0) return; yardPoke(a); });
@@ -1134,6 +1144,7 @@ function yardStart() {
   ].filter(Boolean);
   if (!yard.actors.length) return;
   yard.ready = true;
+  yardMigrate();
   yardCalib();
   yard.actors.forEach(a => yardPose(a, 'rest', false));
   yardFollow();
@@ -1141,13 +1152,22 @@ function yardStart() {
   yard.on = true;
   yard.raf = requestAnimationFrame(yardTick);
 }
+// 캐릭터 발끝의 화면 위치 (마당 칸 기준, px)
+function yardFeet(a) {
+  const f = yard.field;
+  return { x: f.offsetLeft + a.x / 100 * f.offsetWidth, y: f.offsetTop + a.y / 100 * f.offsetHeight };
+}
+function yardHomeFeet(a) {
+  const f = yard.field;
+  return { x: f.offsetLeft + a.fx / 100 * f.offsetWidth, y: f.offsetTop + a.fy / 100 * f.offsetHeight };
+}
 // 캐릭터를 그 자리에 그린다 (모드가 바뀔 때만 클래스도 바꾼다)
 function yardPose(a, mode, back) {
   a.mode = mode;
   a.el.style.left = a.x.toFixed(2) + '%';
   a.el.style.top = a.y.toFixed(2) + '%';
   a.el.style.zIndex = String(110 + Math.round(a.y));
-  a.el.style.transform = 'translate(-50%,-100%) scale(' + yardDepth(a.y).toFixed(3) + ')';
+  a.el.style.transform = 'translate(-50%,-100%) scale(' + (yardDepth(a.y) * a.zoom).toFixed(3) + ')';
   a.body.style.transform = a.dir < 0 ? 'scaleX(-1)' : 'none';
   if (a.back !== !!back) { a.back = !!back; a.svg.classList.toggle('showback', a.back); }
   if (a.happyOn !== a.happy) { a.happyOn = a.happy; a.svg.classList.toggle('happy', a.happy); }
@@ -1230,20 +1250,20 @@ function yardSparks(a) {
   setTimeout(() => { if (fx.parentNode) fx.remove(); }, 1000);
 }
 // ---------- 스티커가 캐릭터와 한 몸처럼 따라 움직이기 ----------
-// 스티커 자리(k.x·k.y, 화면 %)는 캐릭터가 제자리에 있을 때를 기준으로 잡아 두고,
-// 캐릭터가 움직이면 그만큼 같이 옮긴다. 방향을 바꾸면 좌우도 같이 뒤집힌다.
+// 스티커 자리(k.x·k.y, 화면 %)는 캐릭터가 마당 제자리에 있을 때를 기준으로 잡아 두고,
+// 캐릭터가 움직이면 그만큼 같이 옮긴다. 방향을 바꾸면 좌우도 같이 뒤집히고,
+// 편집 모드에서 캐릭터가 커지면 스티커도 같은 배율로 커져 붙인 자리가 그대로 유지된다.
 function yardCalib() {
   const sc = yard.scene, field = yard.field;
   if (!yard.ready || !sc || !field) return;
   const sw = sc.clientWidth || 1, sh = sc.clientHeight || 1;
-  const fl = field.offsetLeft, ft = field.offsetTop, fw = field.offsetWidth, fh = field.offsetHeight;
   yard.sk = { main: [], sub: [] };
   const list = stkPageList();
   yard.actors.forEach(a => {
-    const cx = fl + a.homeX / 100 * fw, cy = ft + a.homeY / 100 * fh, s0 = a.s0 || 1;
+    const hf = yardHomeFeet(a), s0 = a.s0 || 1;
     yard.sk[a.key] = list.filter(k => (k.anchor || stkAnchorBySlot(k.id)) === a.key).map(k => {
       const el = stkEl(k.id);
-      return el ? { el: el, k: k, dx: (k.x / 100 * sw - cx) / s0, dy: (k.y / 100 * sh - cy) / s0 } : null;
+      return el ? { el: el, k: k, dx: (k.x / 100 * sw - hf.x) / s0, dy: (k.y / 100 * sh - hf.y) / s0 } : null;
     }).filter(Boolean);
   });
 }
@@ -1251,14 +1271,15 @@ function yardFollow() {
   const sc = yard.scene, field = yard.field;
   if (!yard.ready || !sc || !field || stkDrag) return;   // 스티커를 끌고 있는 동안은 손대지 않는다
   const sw = sc.clientWidth || 1, sh = sc.clientHeight || 1;
-  const fl = field.offsetLeft, ft = field.offsetTop, fw = field.offsetWidth, fh = field.offsetHeight;
   yard.actors.forEach(a => {
     const L = yard.sk[a.key]; if (!L || !L.length) return;
-    const cx = fl + a.x / 100 * fw, cy = ft + a.y / 100 * fh, s = yardDepth(a.y) / (a.s0 || 1);
+    const ft = yardFeet(a), z = yardDepth(a.y) * a.zoom / (a.s0 || 1);
+    const tf = 'translate(-50%,-50%) scale(' + z.toFixed(3) + ')';
     for (let i = 0; i < L.length; i++) {
       const it = L[i];
-      it.el.style.left = ((cx + a.dir * it.dx * s) / sw * 100).toFixed(2) + '%';
-      it.el.style.top = ((cy + it.dy * s) / sh * 100).toFixed(2) + '%';
+      it.el.style.left = ((ft.x + a.dir * it.dx * z) / sw * 100).toFixed(2) + '%';
+      it.el.style.top = ((ft.y + it.dy * z) / sh * 100).toFixed(2) + '%';
+      if (it.el.__tf !== tf) { it.el.style.transform = tf; it.el.__tf = tf; }
     }
   });
 }
@@ -1268,6 +1289,36 @@ function yardSkMode(a, mode) {
   for (let i = 0; i < L.length; i++) L[i].el.classList.toggle('mvw', mode === 'walk');
 }
 function yardRecalib() { if (yard.ready) { yardCalib(); yardFollow(); } }
+// 편집 모드에서 크게 보이는 캐릭터에 스티커를 붙였을 때, 그 자리를 '마당 크기 기준' 자리로 되돌린다
+function yardAdopt(k) {
+  if (!yard.ready || !k) return;
+  const a = yard.actors.filter(x => x.key === k.anchor)[0];
+  if (!a || Math.abs(a.zoom - 1) < .02) return;
+  const sc = yard.scene, f = yard.field;
+  const sw = sc.clientWidth || 1, sh = sc.clientHeight || 1;
+  const zr = yardDepth(a.y) * a.zoom / (a.s0 || 1);
+  const ft = yardFeet(a), hf = yardHomeFeet(a);
+  const px = k.x / 100 * sw, py = k.y / 100 * sh;
+  k.x = (hf.x + (px - ft.x) / zr) / sw * 100;
+  k.y = (hf.y + (py - ft.y) / zr) / sh * 100;
+  save();
+}
+// 예전에는 캐릭터가 훨씬 컸다. 그때 붙여 둔 스티커가 지금 작아진 캐릭터에서 떠 보이지 않게
+// 캐릭터 발끝을 기준으로 한 번만 비율을 맞춰 준다.
+function yardMigrate() {
+  if (S.stkY2 || !yard.actors.length || !yard.scene || !yard.field) return;
+  S.stkY2 = 1;
+  const L = stkList(); if (!L.length) { save(); return; }
+  const sw = yard.scene.clientWidth || 1, sh = yard.scene.clientHeight || 1;
+  yard.actors.forEach(a => {
+    const hf = yardHomeFeet(a), fx = hf.x / sw * 100, fy = hf.y / sh * 100;
+    L.filter(k => k.anchor === a.key).forEach(k => {
+      k.x = fx + (k.x - fx) * YARD_K;
+      k.y = fy + (k.y - fy) * YARD_K;
+    });
+  });
+  save();
+}
 window.addEventListener('resize', yardRecalib);
 window.addEventListener('orientationchange', yardRecalib);
 
