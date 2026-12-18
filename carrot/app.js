@@ -1199,10 +1199,14 @@ function yardStep(a, now, dt) {
   const dx = a.tx - a.x, rawDy = a.ty - a.y, dist = Math.hypot(dx, rawDy * 1.5);
   if (dist < 1.2) {
     // 잠깐 쉬었다가 다음 자리로
-    a.rest = now + 900 + Math.random() * 1500;
+    a.rest = now + 900 + Math.random() * 1600;
     if (Math.random() < .45) a.dir = -a.dir;
-    a.tx = 16 + Math.random() * 68;
-    a.ty = YARD_TOP + 2 + Math.random() * (YARD_BOT - YARD_TOP - 3);
+    // 제자리에서 꼼지락거리지 않게, 지금 자리에서 꽤 떨어진 곳을 고른다
+    for (let i = 0; i < 10; i++) {
+      a.tx = 16 + Math.random() * 68;
+      a.ty = YARD_TOP + 2 + Math.random() * (YARD_BOT - YARD_TOP - 3);
+      if (Math.hypot(a.tx - a.x, a.ty - a.y) > 20) break;
+    }
     yardPose(a, 'rest', false);
     return;
   }
