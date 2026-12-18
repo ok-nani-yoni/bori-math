@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'carrot.v1'; // 같은 주소(github.io)의 연산 온천 기록과 섞이지 않게 다른 이름
 const BGM_KEY = 'carrot_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.15';
+const APP_VER = 'v2.15.1';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -1283,6 +1283,7 @@ function yardPose(a, mode, back) {
   a.el.style.transform = 'translate(-50%,-100%) scale(' + (yardDepth(a.y) * a.zoom).toFixed(3) + ')';
   a.body.style.transform = a.dir < 0 ? 'scaleX(-1)' : 'none';
   if (a.back !== !!back) { a.back = !!back; a.svg.classList.toggle('showback', a.back); }
+  yardBodyFace(a);
   if (a.happyOn !== a.happy) { a.happyOn = a.happy; a.svg.classList.toggle('happy', a.happy); }
   if (a.grabbedOn !== !!a.grabbed) { a.grabbedOn = !!a.grabbed; a.el.classList.toggle('grabbed', a.grabbedOn); }
   if (a.shown !== mode) {
@@ -1519,7 +1520,62 @@ function yardCalib() {
       const el = stkEl(k.id);
       return el ? { el: el, k: k, dx: k.x / 100 * sw - hf.x, dy: k.y / 100 * sh - hf.y } : null;
     }).filter(Boolean);
+    yardBodyBuild(a);
   });
+}
+// ---------- 홈 무대: 캐릭터 스티커를 캐릭터 몸(.abody) 안에 같이 그린다 ----------
+// 걷기·숨쉬기·톡·들려 바둥거림(.arig 애니메이션)과 좌우 방향(.abody scaleX)을 몸과 똑같이 받아
+// 1픽셀도 떨어지지 않는다. 편집 모드에서는 만들지 않고 기존 .stkboard 스티커를 그대로 쓴다.
+// 자리는 캐릭터 상자 기준 비율(u·v·rw)이라 몸의 크기·기울기·흔들림이 그대로 적용된다.
+function yardBodyBuild(a) {
+  const body = a.body; if (!body) return;
+  body.querySelectorAll('.bstk').forEach(n => n.remove());
+  a.bsk = null; a.bskBack = null; a.bskDir = null;
+  const L = yard.sk[a.key] || [];
+  for (let i = 0; i < L.length; i++) L[i].el.classList.remove('inbody');
+  if (yard.edit || !L.length) return;
+  const zm = stkZMap();
+  const fr = document.createElement('div'); fr.className = 'bstk bstk-f';   // 몸 앞 레이어
+  const bk = document.createElement('div'); bk.className = 'bstk bstk-b';   // 몸 뒤 레이어
+  a.bsk = L.map(it => {
+    const k = it.k, n = stkNormOf(k); if (n.anchor !== a.key) return null;
+    const pic = A.item(k.id); if (!pic) return null;
+    const el = document.createElement('div');
+    el.className = 'stk bstk-i'; el.dataset.stk = k.id; el.dataset.anchor = a.key;
+    el.setAttribute('role', 'img'); el.setAttribute('aria-label', it.el.getAttribute('aria-label') || '');
+    el.style.top = (n.v * 100).toFixed(2) + '%';
+    el.style.width = (n.rw * 100).toFixed(2) + '%';
+    el.style.zIndex = String(zm[k.id] || 150);
+    el.innerHTML = '<div class="stkmv"><div class="stkrt" style="transform:rotate(' + (k.r || 0) + 'deg)">' + pic + '</div></div>';
+    it.el.classList.add('inbody');   // 보드 쪽 원본은 숨긴다(편집 모드로 들어가면 다시 그려진다)
+    return { el: el, u: n.u, side: k.side === 'back' ? 'back' : 'front' };
+  }).filter(Boolean);
+  if (!a.bsk.length) { a.bsk = null; return; }
+  body.insertBefore(bk, body.firstChild); body.appendChild(fr);
+  yardBodyFace(a, true);
+}
+// 앞/뒤 면에 맞춰 스티커 자리·층을 정한다. u는 '붙인 면'에서 본 좌우 비율(0~1).
+//  붙인 면 = 지금 보이는 면 → 원래 자리(u), 몸 앞 레이어
+//  붙인 면 ≠ 지금 보이는 면 → 몸이 180° 돈 것: 대칭 자리(1-u) + 그림도 좌우 반전, 몸 뒤 레이어
+// 그래서 오른손에 붙인 아이템은 뒤돌아도, 걷는 방향이 바뀌어도 계속 오른손 쪽에 있다.
+function yardBodyFace(a, force) {
+  if (!a || !a.bsk) return;
+  const fr = a.body.querySelector('.bstk-f'), bk = a.body.querySelector('.bstk-b');
+  if (!fr || !bk) return;
+  // 걷는 방향(dir)이 바뀌면 .abody가 통째로 좌우 반전된다. 캐릭터 그림은 앞/뒤 모습이라
+  // 그대로 두면 스티커가 반대 손으로 넘어가므로, 스티커 층은 한 번 더 뒤집어 화면상 손 위치를 지킨다.
+  const flip = a.dir < 0;
+  if (force || a.bskDir !== flip) { a.bskDir = flip; fr.style.transform = bk.style.transform = flip ? 'scaleX(-1)' : ''; }
+  if (!force && a.bskBack === a.back) return;
+  a.bskBack = a.back;
+  for (let i = 0; i < a.bsk.length; i++) {
+    const s = a.bsk[i], mir = (s.side === 'back') !== !!a.back;
+    s.el.style.left = ((mir ? 1 - s.u : s.u) * 100).toFixed(2) + '%';
+    s.el.style.transform = 'translate(-50%,-50%)' + (mir ? ' scaleX(-1)' : '');
+    s.el.dataset.mir = mir ? '1' : '0';
+    const host = mir ? bk : fr;
+    if (s.el.parentNode !== host) host.appendChild(s.el);
+  }
 }
 function yardFollow() {
   const sc = yard.scene, field = yard.field;
@@ -1528,6 +1584,7 @@ function yardFollow() {
   yard.actors.forEach(a => {
     const L = yard.sk[a.key]; if (!L || !L.length) return;
     if (a.hidden) { for (let i = 0; i < L.length; i++) L[i].el.style.visibility = 'hidden'; return; }
+    if (a.bsk) return;   // 홈 무대에서는 몸 안 레이어가 대신 그린다
     const ft = yardFeet(a), z = yardDepth(a.y) * a.zoom / (a.s0 || 1), zA = 100 + Math.round(a.y * 2);
     // 캐릭터와 똑같은 좌표계: 발끝 기준으로 같이 옮겨지고, 방향이 바뀌면 스티커 그림도 같이 뒤집힌다
     const tf = 'translate(-50%,-50%) scale(' + (a.dir < 0 ? -z : z).toFixed(3) + ',' + z.toFixed(3) + ')';

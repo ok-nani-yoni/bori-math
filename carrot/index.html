@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="콩이 연산">
-<link rel="manifest" href="manifest.webmanifest?v=45">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=45">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=45">
+<link rel="manifest" href="manifest.webmanifest?v=46">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=46">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=46">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -381,6 +381,15 @@ button:active{transform:translateY(2px) scale(.95)}
 .scene .chars.yard .actor svg .svgsh{display:none}
 .scene .chars.yard .actor .arig,.scene .chars.yard .actor .abody{display:block;width:100%;transform-origin:50% 100%;transition:transform .18s ease}
 .scene .chars.yard .actor .abody{position:relative}
+.scene .chars.yard .actor .abody{isolation:isolate}
+.scene .chars.yard .actor .abody>svg{position:relative;z-index:1}
+.scene .chars.yard .actor .bstk{position:absolute;inset:0;pointer-events:none;overflow:visible;transform-origin:50% 100%;transition:transform .18s ease}
+.scene .chars.yard .actor .bstk-b{z-index:0}
+.scene .chars.yard .actor .bstk-f{z-index:2}
+.scene .chars.yard .actor .bstk .stk{position:absolute;pointer-events:none;transform-origin:50% 50%}
+.scene .chars.yard .actor .bstk .stk svg{filter:drop-shadow(0 2px 2px #0001)}
+.scene .chars.yard .actor .bstk .stkmv{animation:none!important}
+.stkboard .stk.inbody{display:none!important}
 .scene .chars.yard .actor .ashadow{position:absolute;left:50%;bottom:-2px;width:72%;height:13px;margin-left:-36%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(43,26,15,.30) 0%,rgba(43,26,15,.13) 58%,transparent 76%);pointer-events:none;transition:transform .18s,opacity .18s}
 .scene .chars.yard .actor.walk .arig{animation:ywaddle .46s ease-in-out infinite}
 .scene .chars.yard .actor.walk .ashadow{animation:yshadow .46s ease-in-out infinite}
@@ -430,10 +439,10 @@ button:active{transform:translateY(2px) scale(.95)}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=45"></script>
-<script src="art.js?v=45"></script>
-<script src="bgart.js?v=45"></script>
-<script src="app.js?v=45"></script>
+<script src="engine.js?v=46"></script>
+<script src="art.js?v=46"></script>
+<script src="bgart.js?v=46"></script>
+<script src="app.js?v=46"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='carrot_bgm';
