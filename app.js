@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.17';
+const APP_VER = 'v2.17.1';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
@@ -1411,12 +1411,14 @@ function yardEditApply() {
     a.el.style.display = a.hidden ? 'none' : '';
     a.homeX = pick ? 50 : a.fx; a.homeY = pick ? ed.y : a.fy;
     a.x = a.tx = a.homeX; a.y = a.ty = a.homeY; a.dir = 1;
-    a.zoom = pick ? yardEditZoomFor(a) : 1;   // v2.17: 무대 높이에 맞춰 캐릭터를 최대한 크게
+    a.zoom = pick ? yardEditZoomFor(a) : 1;   // v2.17.1: 무대 높이와 가로 폭(70%)에 맞춰 캐릭터 크기를 정한다
     yardPose(a, 'rest', pick && yardEditSide === 'back');
   });
   yardFollow(); yardBgVis();
 }
-// v2.17: 편집 무대의 남는 높이·너비에 맞춰 캐릭터를 최대한 크게(스튜디오 가운데) 확대하는 배율
+// v2.17.1: 편집 무대의 남는 높이와 가로 폭에 맞춰 캐릭터를 확대하는 배율(스튜디오 가운데)
+// 메인 캐릭터(보리·콩이)는 v2.17 크기 그대로 두고, 가로가 넓은 서브 캐릭터(몽글이·깡총이)만 가로 폭을 무대의 70%로 제한해
+// 무대에 꽉 차지 않고 좌우에 여유 여백이 생기게 한다
 function yardEditZoomFor(a) {
   const fh = (yard.field && yard.field.clientHeight) || 0;
   const sw = (yard.scene && yard.scene.clientWidth) || 0;
@@ -1427,7 +1429,8 @@ function yardEditZoomFor(a) {
   const sc = yard.scene;
   const padT = (sc && parseFloat(getComputedStyle(sc).paddingTop)) || 12;
   const maxH = Math.max(60, fh * .92 + padT);   // 발끝(96%) 아래 여백과 위 여백이 같아지게(무대 가운데)
-  const maxW = Math.max(120, (yardRef ? yardRef.sw : sw) * .94);
+  // v2.17.1: 서브(몽글이·깡총이)는 가로 폭 상한을 무대 폭의 70%(390px 무대에서 273px)로 둔다
+  const maxW = Math.max(120, (yardRef ? yardRef.sw : sw) * (a.key === 'sub' ? .70 : .94));
   return Math.max(1.2, Math.min(maxH / (lh * dep), maxW / (lw * dep)));
 }
 // 캐릭터 발끝의 화면 위치 (마당 칸 기준, px)
@@ -1973,17 +1976,13 @@ function miniStkSync(page, tryIt) {
   if (!tryL) return;
   if (tryIt && !stkOf(tryIt.id)) {
     const an = stkAnchorBySlot(tryIt.id);
-    const sr = sc.getBoundingClientRect(), sw = sr.width || 1, sh = sr.height || 1;
-    let cx, cy, wpx;
+    const sr = sc.getBoundingClientRect(), sw = sr.width || 1;
+    // v2.17.1: 미리보기 스티커는 캐릭터 얼굴·머리 자리가 아니라 미리보기 무대(.scene.mini) 정가운데(50%, 50%)에 띄운다
+    let cx = 50, cy = 50, wpx;
     if (an === 'bg') {
-      const p = (A.STK_POS && A.STK_POS[tryIt.slot]) || [50, 55];
-      cx = p[0]; cy = p[1];
       wpx = ((A.STK_W && A.STK_W[tryIt.slot]) || 28) / 100 * sw;
     } else {
       const box = (an === 'sub' ? subL : mainL).parentElement, br = box.getBoundingClientRect();
-      const fr = STK_DEF_FR[tryIt.slot];
-      cx = (br.left - sr.left + br.width * .5) / sw * 100;
-      cy = (br.top - sr.top + br.height * (fr == null ? .4 : fr)) / sh * 100;
       const rw = g && g.actors[an] ? (stkW(tryIt.id, an) / 100 * g.sw) / g.actors[an].W : .35;
       wpx = Math.max(8, rw * br.width);
     }
