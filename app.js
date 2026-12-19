@@ -5,7 +5,7 @@ const E = window.Engine, A = window.Art;
 const $app = document.getElementById('app');
 const KEY = 'yeonsan.v1';
 const BGM_KEY = 'bori_bgm'; // 배경음악 옛 켜짐/꺼짐 저장 이름 (새 설정은 S.settings.bgmVol)
-const APP_VER = 'v2.21.1';
+const APP_VER = 'v2.22.0';
 // 두 손가락 핀치 확대(줌) 막기 — iOS Safari 제스처 + 안드로이드·데스크톱 멀티터치
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive: false }));
 ['touchstart', 'touchmove'].forEach(n => document.addEventListener(n, e => { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false }));
