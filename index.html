@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="보리 연산">
-<link rel="manifest" href="manifest.webmanifest?v=69">
-<link rel="icon" href="icons/icon-192.png?v=69">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=69">
+<link rel="manifest" href="manifest.webmanifest?v=70">
+<link rel="icon" href="icons/icon-192.png?v=70">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=70">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
 <style>
@@ -137,7 +137,10 @@ input,select,textarea{font:inherit;font-size:16px;border:2px solid var(--line);b
 .hintcard{display:flex;flex-direction:column;gap:6px;background:#fffdf2;border:2px solid #f0d47a;border-radius:16px;padding:9px 11px;box-shadow:0 4px 12px rgba(90,55,25,.12);color:var(--ink);text-align:left}
 .hintcard[hidden]{display:none!important}
 .hintcard.flow{width:100%;max-width:440px;padding:7px 10px;gap:4px}
-.hintcard.overlay{position:absolute;inset:8px;z-index:4;overflow:auto;justify-content:center;touch-action:pan-y}
+.hintcard.overlay{position:absolute;inset:8px;z-index:4;overflow:auto;justify-content:flex-start;touch-action:pan-y;padding:8px 10px;gap:4px}
+/* 내용이 길어 스크롤될 때 위쪽이 잘리지 않도록 위에서부터 정렬하고, 오버레이 안에서는 글자를 살짝 조여 한 화면에 더 보이게 한다 */
+.hintcard.overlay .hbody{gap:4px}
+.hintcard.overlay .hstep{font-size:13px;line-height:1.38}
 #work.hint-on{touch-action:auto}
 .hintcard .hhead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .hintcard .hq{font-family:Jua,sans-serif;font-size:20px;line-height:1.1}
@@ -526,10 +529,10 @@ body.hasdock .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <div id="app"><p class="pad">불러오는 중…</p></div>
-<script src="engine.js?v=69"></script>
-<script src="art.js?v=69"></script>
-<script src="bgart.js?v=69"></script>
-<script src="app.js?v=69"></script>
+<script src="engine.js?v=70"></script>
+<script src="art.js?v=70"></script>
+<script src="bgart.js?v=70"></script>
+<script src="app.js?v=70"></script>
 <script>{
 // 배경음악: 처음 손가락으로 누를 때 시작하고, 3곡을 무작위 순서로 이어서 틀며, 화면을 벗어나면 멈춘다.
 const BGM_KEY='bori_bgm';

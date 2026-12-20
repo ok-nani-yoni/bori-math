@@ -506,28 +506,70 @@
   }
 
   // ---------- 풀이 힌트 ----------
-  // 정답 숫자를 그대로 알려 주지 않고, 지금 문제의 숫자로 푸는 순서(1·2·3단계)를 안내한다.
+  // 지금 문제의 실제 숫자로, 초등학교 교실에서 선생님이 칠판에 짚어 주듯 나눗셈 풀이를 한 단계씩 안내한다.
+  // 각 스텝은 "짧은 라벨: 내용" 형식이고, 화면에서 라벨은 굵게 강조된다(라벨은 10자 이내).
   const eun = n => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? '은' : '는';
   const eul = n => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? '을' : '를';
   const iga = n => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? '이' : '가';
   const ro = n => [0, 3, 6].includes(Math.abs(n) % 10) ? '으로' : '로';
-  function mulBoundHint(d, target) {
-    // target을 넘지 않는 가장 큰 d의 곱을 스스로 찾도록, 한 단계 앞 곱을 짚어 준다
-    const k = Math.floor(target / d);
-    if (k <= 0) return d + eun(d) + ' ' + target + '보다 커요. 더 작은 수로 어림해 봐요.';
-    if (k === 1) {
-      if (2 * d === target) return d + ' × 1 = ' + d + eun(d) + ' ' + target + '에 들어가요. ' + d + ' × 2 = ' + target + wa(target) + ' 딱 맞아요!';
-      return d + ' × 1 = ' + d + eun(d) + ' ' + target + '에 들어가요. ' + d + ' × 2 = ' + (2 * d) + eun(2 * d) + ' ' + target + eul(target) + ' 넘을까요?';
-    }
-    if (d * k === target) return d + ' × ' + (k - 1) + ' = ' + (d * (k - 1)) + '까지는 ' + target + '에 들어가요. ' + d + ' × ' + k + ' = ' + target + wa(target) + ' 딱 맞아요!';
-    return d + ' × ' + (k - 1) + ' = ' + (d * (k - 1)) + '까지는 ' + target + '에 들어가요. ' + d + ' × ' + k + ' = ' + (d * k) + eun(d * k) + ' ' + target + eul(target) + ' 넘을까요?';
+  const yeyo = n => [0, 1, 3, 6, 7, 8].includes(Math.abs(n) % 10) ? '이에요' : '예요';
+  const PLACE = ['일의 자리', '십의 자리', '백의 자리', '천의 자리'];
+
+  // (두 자리·한 자리 몫) 나눗셈의 몫 한 자리를 어림할 때 쓰는 '끝자리 가리기' 정보.
+  // 나누는 수 d를 가까운 몇십(dR)으로 어림하고, target의 끝자리를 가려 t1으로 만든 뒤 t1 ÷ dR1로 몫을 짐작한다.
+  function estInfo(d, target) {
+    const mult10 = d % 10 === 0;
+    const dR = mult10 ? d : Math.round(d / 10) * 10;
+    const dR1 = dR / 10;
+    const t1 = Math.floor(target / 10), tLast = target % 10;
+    const raw = Math.floor(t1 / dR1);      // t1 ÷ dR1로 짐작한 몫
+    const est = raw === 0 && target >= d ? 1 : Math.min(9, raw); // d가 target보다 작으면 적어도 한 번은 들어간다
+    return { mult10, dR, dR1, t1, tLast, raw, est };
   }
+  function cutText(d, target) {
+    const e = estInfo(d, target);
+    const tcut = e.tLast === 0
+      ? target + '에서 뒤의 0을 떼면 ' + e.t1 + yeyo(e.t1)
+      : target + eun(target) + ' 끝자리 ' + e.tLast + eul(e.tLast) + ' 가리면 ' + e.t1 + yeyo(e.t1);
+    if (e.mult10) return d + '의 0을 떼면 ' + e.dR1 + yeyo(e.dR1) + '. ' + tcut + '. ' + e.t1 + ' ÷ ' + e.dR1 + '처럼 생각해요!';
+    return d + eul(d) + ' 가장 가까운 몇십 ' + e.dR + ro(e.dR) + ' 어림해요. ' + e.dR + '의 0을 떼면 ' + e.dR1 + yeyo(e.dR1) + ', ' + tcut + '. ' + e.t1 + ' ÷ ' + e.dR1 + '처럼 생각해요!';
+  }
+  function guessText(d, target) {
+    const e = estInfo(d, target);
+    if (e.raw === 0) return e.dR1 + ' × 1 = ' + e.dR1 + eun(e.dR1) + ' ' + e.t1 + '보다 크지만, ' + d + eun(d) + ' ' + target + '보다 작거나 같으니 한 번은 들어가요. 몫을 1로 어림해요.';
+    if (e.raw > 9) return e.t1 + eul(e.t1) + ' ' + e.dR1 + ro(e.dR1) + ' 나눈 몫은 ' + e.raw + '쯤이지만, 몫은 한 자리 수라서 9로 어림해요.';
+    const p2 = e.dR1 * (e.est + 1);
+    return e.dR1 + ' × ' + e.est + ' = ' + (e.dR1 * e.est) + ', ' + e.dR1 + ' × ' + (e.est + 1) + ' = ' + p2 + '. ' + p2 + eun(p2) + ' ' + e.t1 + '보다 크니 몫을 ' + e.est + '쯤으로 어림해요.';
+  }
+  // 두 번째 자리(일의 자리)를 나눌 때 쓰는 짧은 '끝자리 가리기' 안내.
+  function cutShort(d, target) {
+    const e = estInfo(d, target);
+    const tcut = e.tLast === 0
+      ? target + eun(target) + ' 뒤의 0을 떼면 ' + e.t1 + ro(e.t1) + ' 봐요.'
+      : target + eun(target) + ' 끝자리 ' + e.tLast + eul(e.tLast) + ' 가려 ' + e.t1 + ro(e.t1) + ' 봐요.';
+    if (e.mult10) return d + '의 0을 떼면 ' + e.dR1 + ro(e.dR1) + ' 보고, ' + tcut;
+    return d + eul(d) + ' ' + e.dR + ro(e.dR) + ' 어림해 ' + e.dR1 + ro(e.dR1) + ' 보고, ' + tcut;
+  }
+  // 어림한 몫으로 실제 곱셈을 해 보고, 넘치면 1 작게·남으면 1 크게 조정하는 과정을 숫자로 보여 준다.
+  function trialText(target, d, est, q) {
+    const prod = est * d;
+    if (est === q) return '어림한 ' + est + ' × ' + d + ' = ' + prod + eun(prod) + ' ' + target + '보다 크지 않아요.';
+    if (est > q) {
+      const n = est - q, last = q * d;
+      return '어림한 ' + est + ' × ' + d + ' = ' + prod + eun(prod) + ' ' + target + '보다 커요! 어이쿠, 넘쳤네요. 몫을 1' + (n > 1 ? '씩 ' : ' ') + '줄여 ' + q + ro(q) + ' 하면 ' + q + ' × ' + d + ' = ' + last + eun(last) + ' ' + target + '보다 크지 않아요.';
+    }
+    const n = q - est, diff = target - prod, last = q * d;
+    return '어림한 ' + est + ' × ' + d + ' = ' + prod + eun(prod) + ' ' + target + '보다 작아요. ' + target + ' − ' + prod + ' = ' + diff + eun(diff) + ' ' + d + '보다 크거나 같아요! 아직 ' + d + iga(d) + ' 한 번 더 들어가요. 몫을 1' + (n > 1 ? '씩 ' : ' ') + '키워 ' + q + ro(q) + ' 하면 ' + q + ' × ' + d + ' = ' + last + eun(last) + ' ' + target + '보다 크지 않아요.';
+  }
+
   function hintDiv1(p) {
     const d = p.b, a = p.a, q = p.ans, prev = Math.max(1, q - 1);
+    const before = d * prev;             // 한 칸 앞 구구단
     return [
-      d + ' × □ = ' + a + iga(a) + ' 되는 □를 구구단 ' + d + '단에서 찾아봐요. 나눗셈은 곱셈을 거꾸로 생각하는 거예요.',
-      '힌트: ' + d + ' × ' + prev + ' = ' + (d * prev) + eun(d * prev) + ' ' + a + '보다 작아요. ' + d + eul(d) + ' 한 번 더 더하면 ' + a + iga(a) + ' 될까요?',
-      '찾은 □가 몫이에요. ' + d + ' × □ = ' + a + '인지 꼭 확인해 봐요.'
+      '똑같이 나누기: 사탕 ' + a + '개를 ' + d + '명에게 똑같이 나누면 한 사람이 몇 개씩 받을까요? ' + a + '개를 ' + d + '개씩 묶으면 몇 묶음이 될까요?',
+      '거꾸로 구구단: 나눗셈은 곱셈을 거꾸로 생각하는 거예요. ' + d + ' × □ = ' + a + iga(a) + ' 되는 □를 ' + d + '단에서 찾아요.',
+      '한 칸 더하기: 구구단 ' + d + '단의 한 칸 앞 ' + d + ' × ' + prev + ' = ' + before + eun(before) + ' ' + a + '보다 작아요. ' + d + eul(d) + ' 한 번 더 더하면 ' + a + iga(a) + ' 돼요! 그러니 □는 ' + prev + '보다 1 큰 수예요.',
+      '곱셈으로 확인: 찾은 수가 몫이에요. ' + d + ' × 몫 = ' + a + iga(a) + ' 되는지 곱셈으로 꼭 확인해 봐요.'
     ];
   }
   function hintDiv2(p) {
@@ -535,39 +577,56 @@
     const ds = String(a).split('').map(Number);
     let i = 0, cur = 0;
     while (i < ds.length) { cur = cur * 10 + ds[i]; if (cur >= d) break; i++; }
-    const rest = ds.slice(i + 1);
+    const rest = ds.slice(i + 1), restStr = rest.join('');
+    const place = ds.length - 1 - i;        // 몫의 첫 숫자가 놓이는 자리(10^place)
+    const units = ['일', '십', '백', '천'];
+    const parts = [];
+    for (let k = 0; k < ds.length; k++) { const dig = ds[k], pw = ds.length - 1 - k; if (dig > 0 && pw < units.length) parts.push(units[pw] + ' 모형 ' + dig + '개'); }
+    const curLast = ds[i];
+    const q1 = Math.floor(cur / d), prod = q1 * d, rem = cur - prod;
     const s = [];
-    s.push('앞자리부터 나눠요. ' + a + '의 앞부분 ' + cur + eul(cur) + ' ' + d + ro(d) + ' 나눠요. ' + mulBoundHint(d, cur) + ' ' + cur + eul(cur) + ' 넘지 않는 가장 큰 곱을 주는 수가 몫의 첫 숫자예요.');
+    s.push('수 모형으로: ' + a + eul(a) + ' 수 모형으로 나타내면 ' + parts.join(', ') + '예요. 큰 묶음부터 차례로 ' + d + '명에게 똑같이 나눠요. 큰 묶음이 남으면 1개를 한 단계 작은 모형 10개로 바꿔 다음 묶음과 합쳐요.');
     if (rest.length) {
-      s.push(cur + '에서 (몫의 첫 숫자 × ' + d + ')를 빼요. 그 옆에 다음 자리 ' + rest[0] + eul(rest[0]) + ' 내려 붙이고 ' + (rest.length > 1 ? '한 자리씩 내려 가며 같은 방법을 반복해요.' : '내려온 수를 다시 ' + d + ro(d) + ' 나눠요.'));
-      s.push('내려온 수에 ' + d + iga(d) + ' 몇 번 들어가는지 구구단을 거꾸로 생각해 찾아요. 찾은 수가 몫의 다음 숫자예요. 몫을 다 찾고 남은 수가 ' + d + '보다 작으면 그게 나머지예요. 나머지는 항상 ' + d + '보다 작아야 해요.');
+      const nextVal = rem * 10 + rest[0];
+      s.push('손가락 가리기: 손가락으로 뒤의 ' + restStr + eul(Number(restStr)) + ' 가리고 앞의 ' + cur + '만 봐요. ' + cur + eul(cur) + ' ' + d + ro(d) + ' 나누면 몇 번 들어갈까요? 찾은 몫을 ' + cur + '의 마지막 숫자 ' + curLast + ' 바로 위(' + (PLACE[place] || '') + ')에 써요.');
+      s.push('4박자 계산: 나누고(÷) → 곱하고(×) → 빼고(−) → 내리고(↓) 순서예요. 첫 4박자: ' + cur + ' ÷ ' + d + ' = ' + q1 + ' → ' + q1 + ' × ' + d + ' = ' + prod + eul(prod) + ' ' + cur + ' 아래에 쓰기 → ' + cur + ' − ' + prod + ' = ' + rem + ' → 옆에 ' + rest[0] + eul(rest[0]) + ' 내리면 ' + nextVal + '. ' + (rest.length > 1
+        ? '이제 ' + nextVal + ro(nextVal) + ' 같은 4박자를 남은 자리까지 반복해요. 내려온 수가 ' + d + '보다 작으면 몫은 0을 쓰고 다음 자리를 내려요.'
+        : '이제 ' + nextVal + ro(nextVal) + ' 같은 4박자를 한 번 더 해요. 내려온 수가 ' + d + '보다 작으면 몫은 0을 쓰고 남은 수가 나머지예요.'));
     } else {
-      s.push(cur + '에서 (찾은 몫 × ' + d + ')를 빼면 그게 나머지예요. 나머지는 ' + d + '보다 작아야 해요.');
-      s.push('몫과 나머지가 맞는지 ' + d + ' × 몫 + 나머지 = ' + a + '인지 확인해 봐요.');
+      s.push('손가락 가리기: ' + cur + eul(cur) + ' ' + d + ro(d) + ' 나누면 몇 번 들어갈까요? 구구단 ' + d + '단에서 몫을 찾아 ' + cur + '의 마지막 숫자 ' + curLast + ' 바로 위(' + (PLACE[place] || '') + ')에 써요.');
+      s.push('4박자 계산: 나누고(÷) → 곱하고(×) → 빼고(−) 순서예요. ' + cur + ' ÷ ' + d + ' = ' + q1 + ' → ' + q1 + ' × ' + d + ' = ' + prod + ' → ' + cur + ' − ' + prod + ' = ' + rem + '가 나머지예요.');
     }
+    s.push('검산하기: 남은 수가 ' + d + '보다 작으면 그게 나머지예요. ' + d + '보다 크거나 같으면 몫을 1 키워서 다시 빼요. 딱 떨어지면 나머지는 0이에요. ' + d + ' × 몫 + 나머지 = ' + a + iga(a) + ' 되는지 확인해 봐요.');
     return s;
   }
   function hintDiv3(p) {
-    const a = p.a, d = p.b;
-    const s = [];
-    if (d % 10 === 0) {
-      const d1 = d / 10, a1 = Math.floor(a / 10);
-      s.push('어림하기: ' + d + eun(d) + ' 0을 하나 떼고 ' + a1 + ' ÷ ' + d1 + '처럼 생각해요. ' + mulBoundHint(d1, a1) + ' ' + a1 + eul(a1) + ' 넘지 않는 가장 큰 곱을 주는 수만큼이 몫의 어림값이에요.');
-    } else {
-      const dR = Math.round(d / 10) * 10;
-      s.push('어림하기: ' + d + eul(d) + ' ' + dR + '으로 어림해요. ' + mulBoundHint(dR, a) + ' ' + a + eul(a) + ' 넘지 않는 가장 큰 곱을 주는 수만큼이 몫의 어림값이에요.');
-    }
-    s.push('곱해서 빼기: 어림한 몫 × ' + d + eul(d) + ' 직접 계산해요. ' + d + ' × 어림한 몫이 ' + a + '보다 크면 몫을 1 작게 해요. ' + a + '에서 (' + d + ' × 몫)을 빼 봐요.');
-    s.push('나머지 확인: 뺀 값이 ' + d + '보다 작으면 그게 나머지예요. ' + d + '보다 크거나 같으면 몫을 1 키워서 다시 빼 봐요. 딱 떨어지면 나머지는 0이에요.');
-    return s;
+    const a = p.a, d = p.b, q = p.ans.q, r = p.ans.r;
+    const e = estInfo(d, a);
+    return [
+      '끝자리 가리기: ' + cutText(d, a),
+      '몫 어림하기: ' + guessText(d, a),
+      '곱해서 빼기: ' + trialText(a, d, e.est, q) + ' ' + a + ' − ' + (q * d) + ' = ' + r + eun(r) + ' ' + d + '보다 작으니 몫은 ' + q + ', 나머지는 ' + r + iga(r) + ' 돼요.',
+      '검산하기: 나머지 ' + r + iga(r) + ' ' + d + '보다 작아야 해요. ' + d + ' × 몫(' + q + ') + ' + r + ' = ' + (q * d) + ' + ' + r + ' = ' + a + iga(a) + ' 돼요. 맞는지 확인해 봐요!'
+    ];
   }
   function hintDiv4(p) {
-    const a = p.a, d = p.b;
-    const t = Math.floor(a / 10), ones = a % 10;
+    const a = p.a, d = p.b, q = p.ans.q;
+    const ones = a % 10, tens = Math.floor(a / 10) % 10, t = Math.floor(a / 10);
+    const q1 = Math.floor(t / d), rem1 = t - q1 * d;
+    const v = rem1 * 10 + ones, q2 = Math.floor(v / d), r = v - q2 * d;
+    const e1 = estInfo(d, t);
     const s = [];
-    s.push('십의 자리 먼저: ' + a + '의 앞 두 자리 ' + t + eul(t) + ' ' + d + ro(d) + ' 나눠요. ' + mulBoundHint(d, t) + ' ' + t + eul(t) + ' 넘지 않는 가장 큰 곱을 주는 수가 십의 자리 몫이에요.');
-    s.push('빼고 내리기: ' + t + '에서 (십의 자리 몫 × ' + d + ')를 빼고, 그 옆에 ' + a + '의 일의 자리 ' + ones + eul(ones) + ' 내려 붙여요. (' + t + ' − 십의 자리 몫 × ' + d + ' = □ → 옆에 ' + ones + ' 내리기)');
-    s.push('일의 자리 나누기: 내려온 수를 다시 ' + d + ro(d) + ' 나눠요. ' + d + ' × □가 내려온 수를 넘지 않는 가장 큰 수가 되게 □를 찾으면 그게 일의 자리 몫이에요. 내려온 수에서 그 곱을 빼면 나머지! 나머지는 ' + d + '보다 작아야 해요. (내려온 수가 ' + d + '보다 작으면 일의 자리 몫은 0이고, 내려온 수가 그대로 나머지예요.)');
+    s.push('어디부터 나눌까: ' + a + '에서 일의 자리 ' + ones + eul(ones) + ' 가리고 앞 두 자리 ' + t + '만 봐요. ' + t + eun(t) + ' ' + d + '보다 크거나 같으니 십의 자리 위부터 몫을 써요! 몫은 두 자리 수가 돼요. (앞 두 자리가 더 작으면 일의 자리까지 봐요.)');
+    s.push('십의 자리 어림: ' + cutText(d, t) + ' ' + guessText(d, t));
+    s.push('십의 자리 나누기: ' + trialText(t, d, e1.est, q1) + ' 십의 자리 몫은 ' + q1 + '! ' + a + '의 십의 자리 ' + tens + ' 바로 위에 ' + q1 + eul(q1) + ' 써요. ' + t + ' − ' + (q1 * d) + ' = ' + rem1 + '.');
+    if (v < d) {
+      s.push('내리고 보기: 그 옆에 ' + a + '의 일의 자리 ' + ones + eul(ones) + ' 내리면 ' + v + '. ' + v + eun(v) + ' ' + d + '보다 작으니 일의 자리 몫은 0이에요! 빈 자리에 0을 꼭 쓰고, ' + v + eun(v) + ' 그대로 나머지예요.');
+    } else {
+      const e2 = estInfo(d, v);
+      s.push('내리고 어림: 그 옆에 ' + a + '의 일의 자리 ' + ones + eul(ones) + ' 내리면 ' + v + '. ' + cutShort(d, v) + ' ' + guessText(d, v));
+      s.push('일의 자리 나누기: ' + trialText(v, d, e2.est, q2) + ' 일의 자리 몫은 ' + q2 + '! ' + a + '의 일의 자리 ' + ones + ' 바로 위에 ' + q2 + eul(q2) + ' 쓰고, ' + v + ' − ' + (q2 * d) + ' = ' + r + '.');
+    }
+    s.push('검산하기: 남은 수 ' + r + eun(r) + ' ' + d + '보다 작으면 그게 나머지예요. ' + d + ' × 몫(' + q + ') + ' + r + ' = ' + (q * d) + ' + ' + r + ' = ' + a + iga(a) + ' 돼요. 맞는지 확인해 봐요!');
     return s;
   }
   function hintOther(p) {
